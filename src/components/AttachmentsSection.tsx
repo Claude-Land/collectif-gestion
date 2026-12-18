@@ -124,7 +124,6 @@ export function AttachmentsSection({
           compact
           icon={<Paperclip size={19} />}
           title="Aucun document joint"
-          description={canManage ? 'Ajoutez un fichier (25 Mo maximum).' : 'Aucun fichier n’a encore été partagé.'}
         />
       ) : (
         <ul className="attachment-list">

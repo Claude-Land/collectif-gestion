@@ -5,7 +5,7 @@ import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { Badge, Button, ErrorState, Field, LoadingBlock, Modal } from './ui';
 
-const DEFAULT_COLOR = '#64748b';
+const DEFAULT_COLOR = '#8b8476';
 
 export function StatusManagerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
@@ -130,7 +130,6 @@ export function StatusManagerModal({ open, onClose }: { open: boolean; onClose: 
         }
       }}
       title="Gérer les statuts des tâches"
-      subtitle="Créez vos propres étapes de travail, réordonnez-les et choisissez celles qui marquent une tâche comme terminée."
       size="lg"
       footer={
         <Button variant="secondary" onClick={onClose} disabled={saving || deleting}>
@@ -197,10 +196,6 @@ export function StatusManagerModal({ open, onClose }: { open: boolean; onClose: 
                 )}
               </div>
             </div>
-            <p className="small muted" style={{ marginTop: 8 }}>
-              Les statuts « terminé » comptent dans l’avancement des événements et permettent de terminer les tâches
-              dépendantes. Au moins un statut doit toujours exister.
-            </p>
           </div>
 
           <ul className="status-list">

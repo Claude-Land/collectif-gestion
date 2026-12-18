@@ -26,26 +26,25 @@ import {
 export const usersRouter = Router();
 usersRouter.use(authMiddleware);
 
-type RoleLite = { id: number; name: string; systemKey: string | null };
+type Responsibility = { label: string; isSupport: boolean };
 
-export function getRolesForUsers(userIds?: number[]): Map<number, RoleLite[]> {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT ur.user_id, r.id, r.name, r.system_key FROM user_roles ur JOIN roles r ON r.id = ur.role_id ORDER BY r.name`,
-    )
-    .all() as { user_id: number; id: number; name: string; system_key: string | null }[];
-  const map = new Map<number, RoleLite[]>();
-  for (const row of rows) {
-    if (userIds && !userIds.includes(row.user_id)) continue;
-    const list = map.get(row.user_id) ?? [];
-    list.push({ id: row.id, name: row.name, systemKey: row.system_key });
-    map.set(row.user_id, list);
-  }
+export function getResponsibilities(): Map<number, Responsibility[]> {
+  const rows = getDb()
+    .prepare('SELECT user_id, label, is_support FROM responsibilities ORDER BY is_support, position')
+    .all() as { user_id: number; label: string; is_support: number }[];
+  const map = new Map<number, Responsibility[]>();
+  for (const row of rows) map.set(row.user_id, [...(map.get(row.user_id) ?? []), { label: row.label, isSupport: !!row.is_support }]);
   return map;
 }
 
-function serializeUser(row: Record<string, any>, roles: RoleLite[]) {
+function saveResponsibilities(userId: number, items: Responsibility[]): void {
+  const db = getDb();
+  db.prepare('DELETE FROM responsibilities WHERE user_id = ?').run(userId);
+  const insert = db.prepare('INSERT OR REPLACE INTO responsibilities (user_id, label, is_support, position) VALUES (?, ?, ?, ?)');
+  items.forEach((item, position) => insert.run(userId, item.label, item.isSupport ? 1 : 0, position));
+}
+
+function serializeUser(row: Record<string, any>, responsibilities: Responsibility[]) {
   return {
     id: row.id,
     email: row.email,
@@ -53,38 +52,17 @@ function serializeUser(row: Record<string, any>, roles: RoleLite[]) {
     lastName: row.last_name,
     phone: row.phone,
     bio: row.bio,
+    title: row.title,
+    responsibilities,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at,
-    roles,
   };
 }
 
 function getUserRow(id: number) {
   return getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) as Record<string, any> | undefined;
-}
-
-function activeRoleManagersCount(): number {
-  return (
-    getDb()
-      .prepare(
-        `SELECT COUNT(DISTINCT u.id) AS count FROM users u
-         JOIN user_roles ur ON ur.user_id = u.id
-         JOIN role_permissions rp ON rp.role_id = ur.role_id
-         WHERE u.status = 'active' AND rp.permission_key = 'roles.manage'`,
-      )
-      .get() as { count: number }
-  ).count;
-}
-
-function assertRolesExist(roleIds: number[]): number[] {
-  const unique = [...new Set(roleIds)];
-  if (!unique.length) throw badRequest('Sélectionnez au moins un rôle.');
-  const placeholders = unique.map(() => '?').join(',');
-  const found = getDb().prepare(`SELECT id FROM roles WHERE id IN (${placeholders})`).all(...unique) as { id: number }[];
-  if (found.length !== unique.length) throw badRequest('Un des rôles sélectionnés n’existe pas.');
-  return unique;
 }
 
 function assertEmailAvailable(email: string, exceptUserId?: number): void {
@@ -124,17 +102,18 @@ usersRouter.get(
   const db = getDb();
   const rows = db
     .prepare(
-      `SELECT id, first_name, last_name, email, status FROM users WHERE status = 'active' ORDER BY first_name COLLATE NOCASE, last_name COLLATE NOCASE`,
+      `SELECT id, first_name, last_name, email, title, status FROM users WHERE status = 'active' ORDER BY first_name COLLATE NOCASE, last_name COLLATE NOCASE`,
     )
-    .all() as { id: number; first_name: string; last_name: string; email: string; status: string }[];
-  const roles = getRolesForUsers();
+    .all() as { id: number; first_name: string; last_name: string; email: string; title: string; status: string }[];
+  const responsibilities = getResponsibilities();
   res.json({
     users: rows.map((r) => ({
       id: r.id,
       firstName: r.first_name,
       lastName: r.last_name,
       email: r.email,
-      roles: roles.get(r.id) ?? [],
+      title: r.title,
+      responsibilities: responsibilities.get(r.id) ?? [],
     })),
   });
   },
@@ -163,10 +142,10 @@ usersRouter.get('/', requirePerm('members.view'), (req, res) => {
        ORDER BY u.status = 'active' DESC, u.first_name COLLATE NOCASE, u.last_name COLLATE NOCASE`,
     )
     .all(...params) as Record<string, any>[];
-  const roles = getRolesForUsers();
+  const responsibilities = getResponsibilities();
   res.json({
     users: rows.map((row) => ({
-      ...serializeUser(row, roles.get(row.id) ?? []),
+      ...serializeUser(row, responsibilities.get(row.id) ?? []),
       openTasks: row.open_tasks,
     })),
   });
@@ -180,20 +159,18 @@ usersRouter.post(
     const data = validate(userCreateSchema, req.body);
     const email = data.email.toLowerCase();
     assertEmailAvailable(email);
-    const roleIds = assertRolesExist(data.roleIds);
     const passwordHash = await hashPassword(data.password);
     const db = getDb();
     const create = db.transaction(() => {
       const now = nowIso();
       const result = db
         .prepare(
-          `INSERT INTO users (email, password_hash, first_name, last_name, phone, bio, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO users (email, password_hash, first_name, last_name, phone, bio, title, status, must_change_password, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?)`,
         )
-        .run(email, passwordHash, data.firstName, data.lastName, data.phone, data.bio, data.status, now, now);
+        .run(email, passwordHash, data.firstName, data.lastName, data.phone, data.bio, data.title, now, now);
       const userId = Number(result.lastInsertRowid);
-      const insertRole = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
-      for (const roleId of roleIds) insertRole.run(userId, roleId);
+      saveResponsibilities(userId, data.responsibilities);
       logActivity({
         actorId: actor.id,
         action: 'member.created',
@@ -205,7 +182,7 @@ usersRouter.post(
     });
     const userId = create();
     const row = getUserRow(userId)!;
-    res.status(201).json({ user: serializeUser(row, getRolesForUsers([userId]).get(userId) ?? []) });
+    res.status(201).json({ user: serializeUser(row, getResponsibilities().get(userId) ?? []) });
   }),
 );
 
@@ -222,14 +199,14 @@ usersRouter.patch(
 
     if (data.email !== undefined) {
       data.email = data.email.toLowerCase();
+      if (id !== actor.id && data.email !== target.email.toLowerCase()) {
+        throw forbidden('L’adresse de connexion est personnelle : seul ce membre peut la modifier.');
+      }
       assertEmailAvailable(data.email, id);
     }
-    const roleIds = data.roleIds !== undefined ? assertRolesExist(data.roleIds) : undefined;
     if (id === actor.id && data.status === 'disabled') {
       throw badRequest('Vous ne pouvez pas désactiver votre propre compte.');
     }
-    const passwordChanged = typeof data.password === 'string' && data.password.length > 0;
-    const passwordHash = passwordChanged ? await hashPassword(data.password!) : undefined;
 
     const update = db.transaction(() => {
       const fields: string[] = [];
@@ -240,6 +217,7 @@ usersRouter.patch(
         ['email', data.email],
         ['phone', data.phone],
         ['bio', data.bio],
+        ['title', data.title],
         ['status', data.status],
       ];
       for (const [col, value] of map) {
@@ -248,37 +226,18 @@ usersRouter.patch(
           params.push(value);
         }
       }
-      if (passwordHash) {
-        fields.push('password_hash = ?');
-        params.push(passwordHash);
-      }
       fields.push('updated_at = ?');
       params.push(nowIso());
       db.prepare(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`).run(...params, id);
 
-      if (roleIds) {
-        db.prepare('DELETE FROM user_roles WHERE user_id = ?').run(id);
-        const insert = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
-        for (const roleId of roleIds) insert.run(id, roleId);
-      }
-
-      const remainingAdmins = activeRoleManagersCount();
-      if (remainingAdmins === 0) {
-        throw conflict('Le collectif doit conserver au moins un administrateur actif.');
-      }
-
-      if (data.status === 'disabled') {
-        db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
-      } else if (passwordChanged) {
-        db.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').run(id, req.sessionId ?? 0);
-      }
+      if (data.responsibilities) saveResponsibilities(id, data.responsibilities);
+      if (data.status === 'disabled') db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
 
       const changed: string[] = [];
       if (data.firstName !== undefined || data.lastName !== undefined) changed.push('identité');
       if (data.email !== undefined) changed.push('e-mail');
-      if (roleIds) changed.push('rôles');
+      if (data.responsibilities) changed.push('responsabilités');
       if (data.status !== undefined) changed.push(data.status === 'disabled' ? 'désactivation' : 'activation');
-      if (passwordChanged) changed.push('mot de passe');
       const targetName = `${data.firstName ?? target.first_name} ${data.lastName ?? target.last_name}`;
       logActivity({
         actorId: actor.id,
@@ -293,7 +252,7 @@ usersRouter.patch(
 
     // Si l'utilisateur courant a modifié son propre nom ou ses rôles, le client recharge /auth/me.
     const row = getUserRow(id)!;
-    res.json({ user: serializeUser(row, getRolesForUsers([id]).get(id) ?? []) });
+    res.json({ user: serializeUser(row, getResponsibilities().get(id) ?? []) });
   }),
 );
 
@@ -308,8 +267,7 @@ usersRouter.get(
       throw forbidden();
     }
     const db = getDb();
-    const roles = getRolesForUsers([id]).get(id) ?? [];
-    const base = serializeUser(target, roles);
+    const base = serializeUser(target, getResponsibilities().get(id) ?? []);
 
     const canViewAllEvents = hasPerm(viewer, 'events.view_all');
     const eventScope = eventVisibilityScope(viewer);

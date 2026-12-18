@@ -1,32 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  CheckCircle2,
-  FileText,
-  Pencil,
-  Plus,
-  Paperclip,
-  Receipt,
-  Trash2,
-  Wallet,
-} from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, FileText, Pencil, Plus, Paperclip, Receipt, Trash2, Wallet } from 'lucide-react';
 import { apiDelete, apiGet, apiPatch, errorMessage } from '../lib/api';
 import { formatCents, formatDateOnly } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  LoadingBlock,
-  ProgressBar,
-  Tabs,
-} from './ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, ProgressBar, Tabs } from './ui';
 import { BudgetItemModal, EntryModal, PAYMENT_METHODS } from './FinanceModals';
 
 type FinanceTab = 'overview' | 'budget' | 'entries' | 'invoices';
@@ -45,8 +24,15 @@ export function FinancePanel({ eventId }: { eventId: number }) {
   const [kindFilter, setKindFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('all');
   const [search, setSearch] = useState('');
-  const [budgetModal, setBudgetModal] = useState<{ open: boolean; item: any | null }>({ open: false, item: null });
-  const [entryModal, setEntryModal] = useState<{ open: boolean; entry: any | null; kind: 'expense' | 'income' }>({
+  const [budgetModal, setBudgetModal] = useState<{
+    open: boolean;
+    item: any | null;
+  }>({ open: false, item: null });
+  const [entryModal, setEntryModal] = useState<{
+    open: boolean;
+    entry: any | null;
+    kind: 'expense' | 'income';
+  }>({
     open: false,
     entry: null,
     kind: 'expense',
@@ -95,11 +81,7 @@ export function FinancePanel({ eventId }: { eventId: number }) {
   if (!canView) {
     return (
       <Card>
-        <EmptyState
-          icon={<Wallet size={24} />}
-          title="Suivi financier non accessible"
-          description="Votre rôle ne permet pas de consulter les finances des événements."
-        />
+        <EmptyState icon={<Wallet size={24} />} title="Suivi financier non accessible" />
       </Card>
     );
   }
@@ -224,8 +206,16 @@ export function FinancePanel({ eventId }: { eventId: number }) {
             onChange={(key) => setTab(key as FinanceTab)}
             tabs={[
               { key: 'overview', label: 'Synthèse' },
-              { key: 'budget', label: 'Budget prévisionnel', count: budgetItems.length },
-              { key: 'entries', label: 'Dépenses & recettes', count: entries.length },
+              {
+                key: 'budget',
+                label: 'Budget prévisionnel',
+                count: budgetItems.length,
+              },
+              {
+                key: 'entries',
+                label: 'Dépenses & recettes',
+                count: entries.length,
+              },
               { key: 'invoices', label: 'Factures', count: invoices.length },
             ]}
           />
@@ -237,7 +227,9 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                   <span className="finance-kpi-label">Budget prévisionnel</span>
                   <strong className="finance-kpi-value">{formatCents(summary.plannedCents)}</strong>
                   <span className="small muted">
-                    {budgetItems.length} ligne{budgetItems.length > 1 ? 's' : ''} budgétaire{budgetItems.length > 1 ? 's' : ''}
+                    {budgetItems.length} ligne
+                    {budgetItems.length > 1 ? 's' : ''} budgétaire
+                    {budgetItems.length > 1 ? 's' : ''}
                   </span>
                 </Card>
                 <Card className="finance-kpi">
@@ -246,16 +238,10 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                     {formatCents(summary.expenseCents)}
                   </strong>
                   <span className="small muted">
-                    {summary.plannedCents > 0
-                      ? `${summary.budgetUsagePercent} % du budget prévu`
-                      : 'Aucun budget prévisionnel défini'}
+                    {summary.plannedCents > 0 ? `${summary.budgetUsagePercent} % du budget prévu` : 'Aucun budget prévisionnel défini'}
                   </span>
                   {summary.plannedCents > 0 && (
-                    <ProgressBar
-                      value={summary.budgetUsagePercent}
-                      thin
-                      color={summary.expenseCents > summary.plannedCents ? 'var(--danger)' : undefined}
-                    />
+                    <ProgressBar value={summary.budgetUsagePercent} thin color={summary.expenseCents > summary.plannedCents ? 'var(--danger)' : undefined} />
                   )}
                 </Card>
                 <Card className="finance-kpi">
@@ -272,7 +258,8 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                     {formatCents(Math.abs(summary.balanceCents))}
                   </strong>
                   <span className="small muted">
-                    Reste à engager : {summary.remainingCents < 0 ? `dépassement de ${formatCents(Math.abs(summary.remainingCents))}` : formatCents(summary.remainingCents)}
+                    Reste à engager :{' '}
+                    {summary.remainingCents < 0 ? `dépassement de ${formatCents(Math.abs(summary.remainingCents))}` : formatCents(summary.remainingCents)}
                   </span>
                 </Card>
               </div>
@@ -281,7 +268,8 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                 <div className="warning-banner">
                   <AlertTriangle size={17} />
                   <span>
-                    <strong>{summary.overdueCount}</strong> paiement{summary.overdueCount > 1 ? 's' : ''} en retard
+                    <strong>{summary.overdueCount}</strong> paiement
+                    {summary.overdueCount > 1 ? 's' : ''} en retard
                     {summary.overdueCount > 1 ? ' sont' : ' est'} à régulariser.
                   </span>
                   <Button variant="secondary" size="sm" onClick={openOverdue}>
@@ -326,7 +314,7 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                     <span className="small muted">Prévu vs réel</span>
                   </div>
                   {byCategory.length === 0 ? (
-                    <EmptyState compact icon={<Wallet size={20} />} title="Aucune donnée financière" description="Ajoutez un budget prévisionnel ou des dépenses/recettes." />
+                    <EmptyState compact icon={<Wallet size={20} />} title="Aucune donnée financière" />
                   ) : (
                     <ul className="category-list">
                       {byCategory.map((cat) => {
@@ -358,7 +346,7 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                     </button>
                   </div>
                   {entries.length === 0 ? (
-                    <EmptyState compact icon={<Receipt size={20} />} title="Aucune écriture" description="Enregistrez les dépenses et recettes réelles de l’événement." />
+                    <EmptyState compact icon={<Receipt size={20} />} title="Aucune écriture" />
                   ) : (
                     <ul className="finance-recent-list">
                       {entries.slice(0, 5).map((entry) => (
@@ -393,9 +381,6 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                   )}
                 </Card>
               </div>
-              <p className="small muted">
-                Chaque création, modification, paiement ou suppression est enregistrée dans l’historique de l’événement.
-              </p>
             </>
           )}
 
@@ -404,7 +389,6 @@ export function FinancePanel({ eventId }: { eventId: number }) {
               <div className="finance-block-head">
                 <div>
                   <h3>Budget prévisionnel</h3>
-                  <p className="small muted">Définissez les enveloppes par catégorie pour comparer le prévu et le réel.</p>
                 </div>
                 {canManage && (
                   <Button icon={<Plus size={15} />} size="sm" onClick={() => setBudgetModal({ open: true, item: null })}>
@@ -416,11 +400,6 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                 <EmptyState
                   icon={<Wallet size={24} />}
                   title="Aucun budget prévisionnel"
-                  description={
-                    canManage
-                      ? 'Ajoutez des lignes par catégorie (technique, communication, artistes…) pour piloter les dépenses.'
-                      : 'Le budget prévisionnel n’a pas encore été saisi pour cet événement.'
-                  }
                   action={
                     canManage ? (
                       <Button icon={<Plus size={15} />} onClick={() => setBudgetModal({ open: true, item: null })}>
@@ -438,7 +417,11 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                         <th>Libellé</th>
                         <th className="text-right">Montant prévu</th>
                         <th>Notes</th>
-                        {canManage && <th aria-label="Actions" />}
+                        {canManage && (
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -503,14 +486,34 @@ export function FinancePanel({ eventId }: { eventId: number }) {
               <div className="finance-block-head">
                 <div>
                   <h3>Dépenses & recettes</h3>
-                  <p className="small muted">Suivez les montants réels, les paiements et les justificatifs.</p>
                 </div>
                 {canManage && (
                   <div className="row-wrap">
-                    <Button size="sm" variant="secondary" icon={<Plus size={15} />} onClick={() => setEntryModal({ open: true, entry: null, kind: 'income' })}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={<Plus size={15} />}
+                      onClick={() =>
+                        setEntryModal({
+                          open: true,
+                          entry: null,
+                          kind: 'income',
+                        })
+                      }
+                    >
                       Nouvelle recette
                     </Button>
-                    <Button size="sm" icon={<Plus size={15} />} onClick={() => setEntryModal({ open: true, entry: null, kind: 'expense' })}>
+                    <Button
+                      size="sm"
+                      icon={<Plus size={15} />}
+                      onClick={() =>
+                        setEntryModal({
+                          open: true,
+                          entry: null,
+                          kind: 'expense',
+                        })
+                      }
+                    >
                       Nouvelle dépense
                     </Button>
                   </div>
@@ -529,7 +532,12 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                   <option value="expense">Dépenses</option>
                   <option value="income">Recettes</option>
                 </select>
-                <select className="select select-sm" value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)} aria-label="Filtrer par paiement">
+                <select
+                  className="select select-sm"
+                  value={paymentFilter}
+                  onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)}
+                  aria-label="Filtrer par paiement"
+                >
                   <option value="all">Tous les paiements</option>
                   <option value="pending">En attente</option>
                   <option value="paid">Payé</option>
@@ -540,13 +548,6 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                 <EmptyState
                   icon={<Receipt size={24} />}
                   title={entries.length === 0 ? 'Aucune écriture financière' : 'Aucune écriture ne correspond aux filtres'}
-                  description={
-                    entries.length === 0
-                      ? canManage
-                        ? 'Enregistrez une dépense ou une recette pour suivre le budget réel de l’événement.'
-                        : 'Aucune dépense ou recette n’a encore été enregistrée.'
-                      : 'Modifiez les filtres pour afficher d’autres écritures.'
-                  }
                   action={
                     entries.length > 0 ? (
                       <Button
@@ -560,7 +561,16 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                         Réinitialiser les filtres
                       </Button>
                     ) : canManage ? (
-                      <Button icon={<Plus size={15} />} onClick={() => setEntryModal({ open: true, entry: null, kind: 'expense' })}>
+                      <Button
+                        icon={<Plus size={15} />}
+                        onClick={() =>
+                          setEntryModal({
+                            open: true,
+                            entry: null,
+                            kind: 'expense',
+                          })
+                        }
+                      >
                         Nouvelle dépense
                       </Button>
                     ) : undefined
@@ -576,7 +586,11 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                         <th>Type</th>
                         <th className="text-right">Montant</th>
                         <th>Paiement</th>
-                        {canManage && <th aria-label="Actions" />}
+                        {canManage && (
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -601,9 +615,7 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                             </div>
                           </td>
                           <td>
-                            <Badge tone={entry.kind === 'income' ? 'green' : 'neutral'}>
-                              {entry.kind === 'income' ? 'Recette' : 'Dépense'}
-                            </Badge>
+                            <Badge tone={entry.kind === 'income' ? 'green' : 'neutral'}>{entry.kind === 'income' ? 'Recette' : 'Dépense'}</Badge>
                           </td>
                           <td className="text-right nowrap">
                             <strong className={entry.kind === 'income' ? 'amount-income' : 'amount-expense'}>
@@ -638,27 +650,25 @@ export function FinancePanel({ eventId }: { eventId: number }) {
               <div className="finance-block-head">
                 <div>
                   <h3>Factures</h3>
-                  <p className="small muted">
-                    Toutes les écritures disposant d’un numéro de facture. Les justificatifs se joignent depuis la fiche de
-                    l’écriture.
-                  </p>
                 </div>
                 {canManage && (
-                  <Button size="sm" icon={<Plus size={15} />} onClick={() => setEntryModal({ open: true, entry: null, kind: 'expense' })}>
+                  <Button
+                    size="sm"
+                    icon={<Plus size={15} />}
+                    onClick={() =>
+                      setEntryModal({
+                        open: true,
+                        entry: null,
+                        kind: 'expense',
+                      })
+                    }
+                  >
                     Enregistrer une facture
                   </Button>
                 )}
               </div>
               {invoices.length === 0 ? (
-                <EmptyState
-                  icon={<FileText size={24} />}
-                  title="Aucune facture enregistrée"
-                  description={
-                    canManage
-                      ? 'Renseignez un numéro de facture sur une dépense ou une recette, puis joignez le document depuis l’écriture.'
-                      : 'Aucune facture n’a encore été enregistrée pour cet événement.'
-                  }
-                />
+                <EmptyState icon={<FileText size={24} />} title="Aucune facture enregistrée" />
               ) : (
                 <div className="table-wrap">
                   <table className="table">
@@ -671,7 +681,11 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                         <th>Échéance</th>
                         <th>Statut</th>
                         <th>Pièces</th>
-                        {canManage && <th aria-label="Actions" />}
+                        {canManage && (
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -688,9 +702,7 @@ export function FinancePanel({ eventId }: { eventId: number }) {
                             </div>
                           </td>
                           <td>
-                            <Badge tone={entry.kind === 'income' ? 'green' : 'neutral'}>
-                              {entry.kind === 'income' ? 'Client' : 'Fournisseur'}
-                            </Badge>
+                            <Badge tone={entry.kind === 'income' ? 'green' : 'neutral'}>{entry.kind === 'income' ? 'Client' : 'Fournisseur'}</Badge>
                           </td>
                           <td className="text-right nowrap">
                             <strong className={entry.kind === 'income' ? 'amount-income' : 'amount-expense'}>
@@ -724,12 +736,7 @@ export function FinancePanel({ eventId }: { eventId: number }) {
             </Card>
           )}
 
-          <BudgetItemModal
-            open={budgetModal.open}
-            onClose={() => setBudgetModal({ open: false, item: null })}
-            eventId={eventId}
-            item={budgetModal.item}
-          />
+          <BudgetItemModal open={budgetModal.open} onClose={() => setBudgetModal({ open: false, item: null })} eventId={eventId} item={budgetModal.item} />
           <EntryModal
             open={entryModal.open}
             onClose={() => setEntryModal({ open: false, entry: null, kind: 'expense' })}

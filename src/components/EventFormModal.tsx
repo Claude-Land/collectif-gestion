@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost, errorMessage, fieldError } from '../lib/api';
 import { fromDateTimeLocal, toDateTimeLocal } from '../lib/format';
 import { Button, Field, Modal, Spinner } from './ui';
 import { useToast } from '../context/ToastContext';
-import { useAuth } from '../context/AuthContext';
 import { EVENT_STATUSES } from '../../shared/permissions';
 import { eventCreateSchema, eventUpdateSchema } from '../../shared/schemas';
 
@@ -60,9 +60,9 @@ export function EventFormModal({
     enabled: open,
   });
   const venuesQuery = useQuery({
-    queryKey: ['venues'],
-    queryFn: () => apiGet<{ venues: any[] }>('/api/venues'),
-    enabled: open && can('resources.view'),
+    queryKey: ['network'],
+    queryFn: () => apiGet<{ fiches: { id: number; name: string; categories: string[] }[] }>('/api/network'),
+    enabled: open,
   });
   const detailQuery = useQuery({
     queryKey: ['event', event?.id],
@@ -185,7 +185,6 @@ export function EventFormModal({
         if (!saving) onClose();
       }}
       title={isEdit ? 'Modifier l’événement' : 'Créer un événement'}
-      subtitle={isEdit ? 'Mettez à jour les informations générales, l’équipe et le responsable.' : 'Posez les bases : dates, lieu, responsable et équipe organisatrice.'}
       size="lg"
       footer={
         <>
@@ -231,7 +230,7 @@ export function EventFormModal({
                 maxLength={5000}
               />
             </Field>
-            <Field label="Lieu (adresse ou nom du site)" required>
+            <Field label="Précision sur le lieu (facultatif)">
               <input
                 className="input"
                 value={location}
@@ -240,21 +239,16 @@ export function EventFormModal({
                 maxLength={200}
               />
             </Field>
-            <Field
-              label="Lieu référencé"
-              hint={
-                can('resources.view')
-                  ? 'Optionnel — relie l’événement à un lieu de l’annuaire.'
-                  : 'Disponible avec la permission de consulter les ressources.'
-              }
-            >
-              <select className="select" value={venueId} onChange={(e) => setVenueId(e.target.value)} disabled={!can('resources.view')}>
-                <option value="">Aucun lieu référencé</option>
-                {(venuesQuery.data?.venues ?? []).map((v: any) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
+            <Field label="Lieu du réseau">
+              <select className="select" value={venueId} onChange={(e) => setVenueId(e.target.value)}>
+                <option value="">Aucun lieu choisi</option>
+                {(venuesQuery.data?.fiches ?? [])
+                  .filter((v) => v.categories.includes('lieu') || String(v.id) === venueId)
+                  .map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field label="Début" required>
@@ -291,10 +285,6 @@ export function EventFormModal({
 
           <div className="form-section">
             <div className="form-section-title">Équipe organisatrice</div>
-            <p className="small muted" style={{ marginTop: -4, marginBottom: 10 }}>
-              Les membres ajoutés voient l’événement, reçoivent une notification et peuvent y être assignés à des tâches.
-              Le responsable principal est automatiquement rattaché.
-            </p>
             <input
               className="input input-sm"
               style={{ maxWidth: 280, marginBottom: 10 }}

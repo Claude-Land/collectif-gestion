@@ -12,7 +12,6 @@ import {
   Mail,
   Pencil,
   Phone,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
 import {
@@ -39,7 +38,6 @@ import {
 import { EVENT_STATUSES, TASK_PRIORITIES } from '../../shared/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import '../styles-admin.css';
 
 type ProfileUser = {
   id: number;
@@ -51,7 +49,8 @@ type ProfileUser = {
   status: string;
   createdAt: string;
   lastLoginAt: string | null;
-  roles: { id: number; name: string; systemKey: string | null }[];
+  title: string;
+  responsibilities: { label: string; isSupport: boolean }[];
 };
 
 type ManagedEvent = {
@@ -283,7 +282,6 @@ export default function ProfilePage() {
     <div className="page">
       <PageHeader
         title={data.isSelf ? 'Mon profil' : 'Profil du membre'}
-        subtitle="Informations, responsabilités et historique d’activité."
         back={
           !data.isSelf ? (
             <Link to="/membres">
@@ -331,15 +329,13 @@ export default function ProfilePage() {
               {data.isSelf && <Badge tone="teal">C’est vous</Badge>}
             </div>
             <div className="row-wrap mt-8">
-              {user.roles.length ? (
-                user.roles.map((role) => (
-                  <Badge key={role.id} tone={role.systemKey === 'admin' ? 'purple' : 'teal'}>
-                    <ShieldCheck size={12} /> {role.name}
-                  </Badge>
-                ))
-              ) : (
-                <span className="muted small">Aucun rôle attribué</span>
-              )}
+              {user.title && <Badge tone="purple">{user.title}</Badge>}
+              {user.responsibilities.map((r) => (
+                <Badge key={r.label} tone={r.isSupport ? 'outline' : 'teal'}>
+                  {r.isSupport ? `Appui : ${r.label}` : r.label}
+                </Badge>
+              ))}
+              {!user.responsibilities.length && <span className="muted small">Aucune responsabilité attribuée</span>}
             </div>
             <div className="adm-profile-contacts">
               <a href={`mailto:${user.email}`} className="adm-contact-link">
@@ -419,7 +415,6 @@ export default function ProfilePage() {
               compact
               icon={<CalendarDays size={20} />}
               title="Aucun événement géré"
-              description="Les événements dont ce membre est responsable principal apparaîtront ici."
             />
           ) : (
             <ul className="adm-event-list">
@@ -453,7 +448,6 @@ export default function ProfilePage() {
               compact
               icon={<ListTodo size={20} />}
               title="Aucune tâche assignée"
-              description="Les tâches attribuées à ce membre apparaîtront ici."
             />
           ) : (
             <ul className="adm-task-list">
@@ -496,14 +490,14 @@ export default function ProfilePage() {
               <div>
                 <h3>Historique privé</h3>
                 <p>
-                  L’historique d’activité de {fullUserName} est visible uniquement par l’intéressé{data.isSelf ? '' : ' et les administrateurs'}.
+                  L’historique d’activité de {fullUserName} est visible uniquement par l’intéressé.
                   Seules les informations de profil et les responsabilités sont publiques.
                 </p>
               </div>
             </div>
           </div>
         ) : data.activities.length === 0 ? (
-          <EmptyState compact icon={<Clock size={20} />} title="Aucune activité enregistrée" description="Les actions réalisées par ce membre apparaîtront dans cet historique." />
+          <EmptyState compact icon={<Clock size={20} />} title="Aucune activité enregistrée" />
         ) : (
           <ul className="adm-timeline">
             {data.activities.map((activity) => (
@@ -536,7 +530,6 @@ export default function ProfilePage() {
         open={editOpen}
         onClose={() => !editSaving && setEditOpen(false)}
         title="Modifier mon profil"
-        subtitle="Ces informations sont visibles par les autres membres du collectif."
         size="md"
         footer={
           <>
@@ -588,7 +581,7 @@ export default function ProfilePage() {
                 maxLength={40}
               />
             </Field>
-            <Field label="Bio / responsabilités" full hint="1000 caractères maximum.">
+            <Field label="Bio / responsabilités" full>
               <textarea
                 className="textarea"
                 rows={4}
@@ -599,9 +592,6 @@ export default function ProfilePage() {
               />
             </Field>
           </div>
-          <p className="muted small">
-            Votre adresse e-mail et vos rôles sont gérés par un administrateur depuis la page Membres & rôles.
-          </p>
         </form>
       </Modal>
 
@@ -610,7 +600,6 @@ export default function ProfilePage() {
         open={passwordOpen}
         onClose={() => !passwordSaving && setPasswordOpen(false)}
         title="Changer mon mot de passe"
-        subtitle="Les autres sessions ouvertes avec votre compte seront déconnectées."
         size="md"
         footer={
           <>

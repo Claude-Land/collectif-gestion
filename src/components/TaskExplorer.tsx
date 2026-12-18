@@ -4,32 +4,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CalendarDays,
-  ChevronRight,
+  CheckCircle2,
+  Circle,
+  Flag,
   Clock,
   FilterX,
   GripVertical,
   KanbanSquare,
   List,
+  ListChecks,
+  MessageCircle,
   Plus,
   Search,
+  SlidersHorizontal,
   SquareCheckBig,
   UserRound,
 } from 'lucide-react';
 import { apiGet, apiPatch, errorMessage } from '../lib/api';
-import { dueMeta, formatDateShort } from '../lib/format';
+import { dueMeta } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import {
-  Avatar,
-  AvatarStack,
-  Badge,
-  BadgeWithColor,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  LoadingBlock,
-} from './ui';
+import { AvatarStack, Badge, Button, Card, EmptyState, ErrorState, LoadingBlock } from './ui';
 import { CalendarMonth, type CalendarItem } from './CalendarMonth';
 import { TaskDetailModal } from './TaskDetailModal';
 import { TaskFormModal } from './TaskFormModal';
@@ -44,13 +39,20 @@ function priorityTone(priority: string): 'red' | 'amber' | 'blue' | 'neutral' {
   return 'neutral';
 }
 
-export function TaskExplorer({
-  lockedEventId,
-  initialView = 'list',
-}: {
-  lockedEventId?: number;
-  initialView?: ViewMode;
-}) {
+/** Échéance courte pour la liste : « Aujourd’hui », « Demain » ou « 23 déc. ». */
+function shortDue(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(today)) / 86400000);
+  if (diff === 0) return 'Aujourd’hui';
+  if (diff === 1) return 'Demain';
+  if (diff === -1) return 'Hier';
+  return d.toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' });
+}
+
+export function TaskExplorer({ lockedEventId, lockedDomain, initialView = 'list' }: { lockedEventId?: number; lockedDomain?: string; initialView?: ViewMode }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const { can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -61,7 +63,7 @@ export function TaskExplorer({
     initialUrlView === 'kanban' || initialUrlView === 'calendar' || initialUrlView === 'list' ? initialUrlView : initialView,
   );
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
-  const [eventId, setEventId] = useState(lockedEventId ? String(lockedEventId) : searchParams.get('eventId') ?? '');
+  const [eventId, setEventId] = useState(lockedEventId ? String(lockedEventId) : (searchParams.get('eventId') ?? ''));
   const [assigneeId, setAssigneeId] = useState(searchParams.get('assigneeId') ?? '');
   const [priority, setPriority] = useState(searchParams.get('priority') ?? '');
   const [statusId, setStatusId] = useState(searchParams.get('statusId') ?? '');
@@ -147,9 +149,22 @@ export function TaskExplorer({
   if (priority) params.set('priority', priority);
   if (statusId) params.set('statusId', statusId);
   if (mine) params.set('mine', '1');
+  if (lockedDomain) params.set('domain', lockedDomain);
 
   const tasksQuery = useQuery({
-    queryKey: ['tasks', { lockedEventId: lockedEventId ?? null, search, eventId: effectiveEventId, assigneeId, priority, statusId, mine }],
+    queryKey: [
+      'tasks',
+      {
+        lockedDomain: lockedDomain ?? null,
+        lockedEventId: lockedEventId ?? null,
+        search,
+        eventId: effectiveEventId,
+        assigneeId,
+        priority,
+        statusId,
+        mine,
+      },
+    ],
     queryFn: () => apiGet<{ tasks: any[] }>(`/api/tasks?${params.toString()}`),
   });
 
@@ -199,7 +214,9 @@ export function TaskExplorer({
         queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: ['task', vars.taskId] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-        queryClient.invalidateQueries({ queryKey: ['event', res?.task?.eventId] }),
+        queryClient.invalidateQueries({
+          queryKey: ['event', res?.task?.eventId],
+        }),
       ]);
     },
     onError: (err) => {
@@ -218,7 +235,12 @@ export function TaskExplorer({
       toast.error('Vous n’avez pas la permission de modifier cette tâche.');
       return;
     }
-    moveMutation.mutate({ taskId: task.id, statusId: status.id, title: task.title, statusName: status.name });
+    moveMutation.mutate({
+      taskId: task.id,
+      statusId: status.id,
+      title: task.title,
+      statusName: status.name,
+    });
   };
 
   const calendarItems: CalendarItem[] = visibleTasks
@@ -234,6 +256,18 @@ export function TaskExplorer({
     }));
   const withoutDue = visibleTasks.filter((t) => !t.dueDate).length;
 
+  const groups = useMemo(() => {
+    const order = new Map(statuses.map((st: any, i: number) => [st.id, i]));
+    const map = new Map<number, { key: number; name: string; color: string; done: boolean; tasks: any[] }>();
+    for (const t of visibleTasks) {
+      if (!map.has(t.statusId)) map.set(t.statusId, { key: t.statusId, name: t.statusName, color: t.statusColor, done: !!t.statusIsDone, tasks: [] });
+      map.get(t.statusId)!.tasks.push(t);
+    }
+    return [...map.values()].sort((a, b) => Number(a.done) - Number(b.done) || (order.get(a.key) ?? 99) - (order.get(b.key) ?? 99));
+  }, [visibleTasks, statuses]);
+
+  const activeSelects = [lockedEventId ? '' : eventId, assigneeId, priority, statusId].filter(Boolean).length;
+
   return (
     <>
       <Card className="explorer-bar">
@@ -248,41 +282,53 @@ export function TaskExplorer({
               aria-label="Rechercher une tâche"
             />
           </div>
-          {!lockedEventId && can('events.view') && (
-            <select className="select" value={eventId} onChange={(e) => setEventId(e.target.value)} aria-label="Filtrer par événement">
-              <option value="">Tous les événements</option>
-              {events.map((ev: any) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.name}
-                  {ev.archivedAt ? ' (archivé)' : ''}
+          <button
+            type="button"
+            className={`nx-filter-btn ${filtersOpen ? 'active' : ''}`}
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-controls="task-filters"
+          >
+            <SlidersHorizontal size={16} /> Filtres
+            {activeSelects > 0 && <b>{activeSelects}</b>}
+          </button>
+          <div id="task-filters" className={`explorer-selects ${filtersOpen ? 'open' : ''}`}>
+            {!lockedEventId && can('events.view') && (
+              <select className="select" value={eventId} onChange={(e) => setEventId(e.target.value)} aria-label="Filtrer par événement">
+                <option value="">Tous les événements</option>
+                {events.map((ev: any) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.name}
+                    {ev.archivedAt ? ' (archivé)' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select className="select" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Filtrer par membre">
+              <option value="">Tous les membres</option>
+              {users.map((u: any) => (
+                <option key={u.id} value={u.id}>
+                  {u.firstName} {u.lastName}
                 </option>
               ))}
             </select>
-          )}
-          <select className="select" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Filtrer par membre">
-            <option value="">Tous les membres</option>
-            {users.map((u: any) => (
-              <option key={u.id} value={u.id}>
-                {u.firstName} {u.lastName}
-              </option>
-            ))}
-          </select>
-          <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filtrer par priorité">
-            <option value="">Toutes priorités</option>
-            {TASK_PRIORITIES.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <select className="select" value={statusId} onChange={(e) => setStatusId(e.target.value)} aria-label="Filtrer par statut">
-            <option value="">Tous les statuts</option>
-            {statuses.map((s: any) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filtrer par priorité">
+              <option value="">Toutes priorités</option>
+              {TASK_PRIORITIES.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <select className="select" value={statusId} onChange={(e) => setStatusId(e.target.value)} aria-label="Filtrer par statut">
+              <option value="">Tous les statuts</option>
+              {statuses.map((s: any) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div className="explorer-actions">
           <button type="button" className={`filter-toggle ${mine ? 'filter-toggle-active' : ''}`} onClick={toggleMine} aria-pressed={mine}>
@@ -302,18 +348,33 @@ export function TaskExplorer({
             </button>
           )}
           <span className="grow" />
-          <span className="small muted nowrap">
-            {visibleTasks.length} tâche{visibleTasks.length > 1 ? 's' : ''}
-          </span>
           <div className="view-switch" role="group" aria-label="Mode d’affichage">
-            <button type="button" className={view === 'list' ? 'active' : ''} onClick={() => changeView('list')}>
-              <List size={14} /> Liste
+            <button
+              type="button"
+              className={view === 'list' ? 'active' : ''}
+              onClick={() => changeView('list')}
+              aria-pressed={view === 'list'}
+              aria-label="Liste"
+            >
+              <List size={15} /> <span className="vs-label">Liste</span>
             </button>
-            <button type="button" className={view === 'kanban' ? 'active' : ''} onClick={() => changeView('kanban')}>
-              <KanbanSquare size={14} /> Kanban
+            <button
+              type="button"
+              className={view === 'kanban' ? 'active' : ''}
+              onClick={() => changeView('kanban')}
+              aria-pressed={view === 'kanban'}
+              aria-label="Kanban"
+            >
+              <KanbanSquare size={15} /> <span className="vs-label">Kanban</span>
             </button>
-            <button type="button" className={view === 'calendar' ? 'active' : ''} onClick={() => changeView('calendar')}>
-              <CalendarDays size={14} /> Calendrier
+            <button
+              type="button"
+              className={view === 'calendar' ? 'active' : ''}
+              onClick={() => changeView('calendar')}
+              aria-pressed={view === 'calendar'}
+              aria-label="Calendrier"
+            >
+              <CalendarDays size={15} /> <span className="vs-label">Calendrier</span>
             </button>
           </div>
           {can('tasks.create') && (
@@ -336,13 +397,9 @@ export function TaskExplorer({
         ) : visibleTasks.length === 0 ? (
           <Card>
             <EmptyState
+              art="enceinte"
               icon={<SquareCheckBig size={24} />}
               title={hasActiveFilters ? 'Aucune tâche ne correspond à ces filtres' : 'Aucune tâche pour le moment'}
-              description={
-                hasActiveFilters
-                  ? 'Modifiez ou réinitialisez les filtres pour élargir la recherche.'
-                  : 'Créez une tâche, attribuez-la à un ou plusieurs membres et suivez son avancement.'
-              }
               action={
                 hasActiveFilters ? (
                   <Button variant="secondary" icon={<FilterX size={15} />} onClick={resetFilters}>
@@ -357,98 +414,68 @@ export function TaskExplorer({
             />
           </Card>
         ) : view === 'list' ? (
-          <Card>
-            <div className="table-wrap">
-              <table className="table task-table">
-                <thead>
-                  <tr>
-                    <th>Tâche</th>
-                    <th>Statut</th>
-                    <th>Priorité</th>
-                    <th>Assignés</th>
-                    <th>Échéance</th>
-                    <th aria-label="Ouvrir" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleTasks.map((task) => {
+          <Card className="tl-card">
+            <div className="tl-head" aria-hidden="true">
+              <span>Tâche</span>
+              <span>Qui</span>
+              <span>Pour le</span>
+            </div>
+            {groups.map((group) => (
+              <section key={group.key} className="tl-group" aria-label={`${group.name} : ${group.tasks.length}`}>
+                <h3 className="tl-group-head">
+                  <i style={{ background: group.color }} />
+                  {group.name}
+                  <span>{group.tasks.length}</span>
+                </h3>
+                <ul className="tl-list">
+                  {group.tasks.map((task) => {
                     const due = dueMeta(task.dueDate);
                     const late = !task.statusIsDone && due.overdue;
+                    const names = task.assignees.map((a: any) => a.firstName).join(', ');
                     return (
-                      <tr key={task.id} className="table-clickable" onClick={() => openTask(task.id)}>
-                        <td>
-                          <button
-                            type="button"
-                            className="link-btn task-title-link"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openTask(task.id);
-                            }}
-                          >
-                            {task.title}
-                          </button>
-                          <div className="small muted task-row-meta">
-                            {task.eventName ? <span>{task.eventName}</span> : <span>Tâche du collectif</span>}
-                            {task.phaseName && <span> · {task.phaseName}</span>}
-                            {task.subtaskCount > 0 && (
-                              <span>
-                                {' '}
-                                · {task.doneSubtaskCount}/{task.subtaskCount} sous-tâche{task.subtaskCount > 1 ? 's' : ''}
-                              </span>
-                            )}
-                            {task.commentCount > 0 && <span> · {task.commentCount} commentaire{task.commentCount > 1 ? 's' : ''}</span>}
-                            {task.dependencyCount > 0 && <span> · {task.dependencyCount} dépendance{task.dependencyCount > 1 ? 's' : ''}</span>}
-                          </div>
-                        </td>
-                        <td>
-                          <BadgeWithColor color={task.statusColor}>{task.statusName}</BadgeWithColor>
-                        </td>
-                        <td>
-                          <Badge tone={priorityTone(task.priority)}>{labelFor(TASK_PRIORITIES, task.priority)}</Badge>
-                        </td>
-                        <td>
-                          {task.assignees.length === 0 ? (
-                            <span className="small muted">Non assignée</span>
-                          ) : (
-                            <span className="task-assignees-cell">
-                              <AvatarStack users={task.assignees} max={3} size="xs" />
-                              <span className="small">
-                                {task.assignees.length === 1
-                                  ? `${task.assignees[0].firstName} ${task.assignees[0].lastName}`
-                                  : `${task.assignees[0].firstName} +${task.assignees.length - 1}`}
-                              </span>
+                      <li key={task.id}>
+                        <button type="button" className={`tl-row ${task.statusIsDone ? 'tl-done' : ''}`} onClick={() => openTask(task.id)}>
+                          <span className="tl-status" style={{ color: task.statusColor }} title={task.statusName} aria-hidden="true">
+                            {task.statusIsDone ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+                          </span>
+                          <span className="tl-main">
+                            <span className="tl-title">
+                              {(task.priority === 'urgent' || task.priority === 'high') && (
+                                <Flag size={13} className={`tl-flag tl-flag-${task.priority}`} aria-label={labelFor(TASK_PRIORITIES, task.priority)} />
+                              )}
+                              {task.title}
                             </span>
-                          )}
-                        </td>
-                        <td>
-                          {task.dueDate ? (
-                            <span className={`due-pill due-${task.statusIsDone ? 'normal' : due.tone}`}>
-                              {late && <AlertTriangle size={12} />}
-                              {late ? due.label : formatDateShort(task.dueDate)}
-                              {!late && !task.statusIsDone && (
-                                <span className="due-pill-time">{due.tone === 'overdue' ? ' · en retard' : ''}</span>
+                            <span className="tl-meta">
+                              <span>{task.eventName ?? 'Collectif'}</span>
+                              {task.subtaskCount > 0 && (
+                                <span title="Sous-tâches">
+                                  <ListChecks size={12} /> {task.doneSubtaskCount}/{task.subtaskCount}
+                                </span>
+                              )}
+                              {task.commentCount > 0 && (
+                                <span title="Commentaires">
+                                  <MessageCircle size={12} /> {task.commentCount}
+                                </span>
                               )}
                             </span>
-                          ) : (
-                            <span className="small muted">Sans échéance</span>
-                          )}
-                        </td>
-                        <td>
-                          <ChevronRight size={16} className="muted" />
-                        </td>
-                      </tr>
+                          </span>
+                          <span className="tl-who" title={names || 'Personne'}>
+                            {task.assignees.length ? <AvatarStack users={task.assignees} max={3} size="xs" /> : <span className="tl-none">—</span>}
+                            <span className="sr-only">{names || 'Personne'}</span>
+                          </span>
+                          <span className={`tl-due ${late ? 'tl-late' : due.tone === 'today' || due.tone === 'soon' ? 'tl-soon' : ''}`}>
+                            {task.dueDate ? shortDue(task.dueDate) : <span className="tl-none">—</span>}
+                          </span>
+                        </button>
+                      </li>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                </ul>
+              </section>
+            ))}
           </Card>
         ) : view === 'kanban' ? (
           <>
-            <p className="small muted mb-8">
-              Glissez-déposez les cartes entre les colonnes pour changer leur statut, ou ouvrez une tâche pour la modifier en
-              détail. Une tâche bloquée par une dépendance non terminée ne peut pas passer dans un statut « terminé ».
-            </p>
             <div className="kanban-board">
               {statuses.map((status) => {
                 const columnTasks = visibleTasks.filter((t) => t.statusId === status.id);
@@ -480,7 +507,6 @@ export function TaskExplorer({
                       ) : (
                         columnTasks.map((task) => {
                           const due = dueMeta(task.dueDate);
-                          const late = !task.statusIsDone && due.overdue;
                           return (
                             <article
                               key={task.id}
@@ -524,7 +550,8 @@ export function TaskExplorer({
                                 )}
                                 {task.commentCount > 0 && (
                                   <span className="small muted">
-                                    {task.commentCount} commentaire{task.commentCount > 1 ? 's' : ''}
+                                    {task.commentCount} commentaire
+                                    {task.commentCount > 1 ? 's' : ''}
                                   </span>
                                 )}
                               </div>
@@ -545,8 +572,7 @@ export function TaskExplorer({
             </Card>
             <div className="calendar-legend">
               <span className="small muted">
-                Les tâches sont placées à leur date d’échéance et colorées selon leur statut. Cliquez sur une tâche pour
-                l’ouvrir.
+                Les tâches sont placées à leur date d’échéance et colorées selon leur statut. Cliquez sur une tâche pour l’ouvrir.
                 {withoutDue > 0
                   ? ` ${withoutDue} tâche${withoutDue > 1 ? 's' : ''} sans échéance ne figure${withoutDue > 1 ? 'nt' : ''} pas dans le calendrier.`
                   : ''}
@@ -560,6 +586,7 @@ export function TaskExplorer({
         open={newOpen}
         onClose={closeCreate}
         defaultEventId={lockedEventId ?? (eventId ? Number(eventId) : null)}
+        defaultDomain={lockedDomain}
         onSaved={(detail) => {
           savedTaskRef.current = true;
           setNewOpen(false);

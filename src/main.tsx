@@ -6,6 +6,11 @@ import { App } from './App';
 import { ApiError } from './lib/api';
 import './styles.css';
 import './styles-app.css';
+import './styles-admin.css';
+import './styles-comms.css';
+import './styles-resources.css';
+import './styles-noctra.css';
+import './styles-theme.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

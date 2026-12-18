@@ -20,7 +20,6 @@ import {
   Modal,
   PageHeader,
 } from '../components/ui';
-import '../styles-comms.css';
 
 type Announcement = {
   id: number;
@@ -139,7 +138,6 @@ export default function AnnouncementsPage() {
     <div className="page comms-page">
       <PageHeader
         title="Annonces"
-        subtitle="Les informations importantes partagées à tout le collectif."
         actions={
           canManage ? (
             <Button icon={<Plus size={16} />} onClick={openCreate}>
@@ -164,11 +162,6 @@ export default function AnnouncementsPage() {
           <EmptyState
             icon={<Megaphone size={22} />}
             title="Aucune annonce pour le moment"
-            description={
-              canManage
-                ? 'Publiez une première annonce pour informer les membres du collectif.'
-                : 'Les annonces importantes du collectif apparaîtront ici.'
-            }
             action={
               canManage ? (
                 <Button icon={<Plus size={15} />} onClick={openCreate}>
@@ -239,7 +232,6 @@ export default function AnnouncementsPage() {
         open={modalOpen}
         onClose={closeModal}
         title={editing ? 'Modifier l’annonce' : 'Nouvelle annonce'}
-        subtitle={editing ? 'Les membres ne sont pas renotifiés lors d’une modification.' : 'Les membres actifs du collectif recevront une notification.'}
         size="md"
         footer={
           <>

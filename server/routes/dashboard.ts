@@ -77,6 +77,7 @@ dashboardRouter.get('/', requirePerm('dashboard.view'), (req, res) => {
   let upcomingEventsCount = 0;
   if (canEvents) {
     const base = `SELECT e.id, e.name, e.description, e.location, e.start_at AS startAt, e.end_at AS endAt, e.status, e.archived_at AS archivedAt,
+        (SELECT f.name FROM fiches f WHERE f.id = e.place_id) AS venueName,
         u.id AS managerId, u.first_name AS managerFirstName, u.last_name AS managerLastName,
         (SELECT COUNT(*) FROM tasks t WHERE t.event_id = e.id) AS taskCount,
         (SELECT COUNT(*) FROM tasks t JOIN task_statuses ts ON ts.id = t.status_id WHERE t.event_id = e.id AND ts.is_done = 1) AS doneCount,
@@ -101,6 +102,7 @@ dashboardRouter.get('/', requirePerm('dashboard.view'), (req, res) => {
         name: r.name,
         description: r.description,
         location: r.location,
+        venueName: r.venueName ?? null,
         startAt: r.startAt,
         endAt: r.endAt,
         status: r.status,
@@ -113,6 +115,16 @@ dashboardRouter.get('/', requirePerm('dashboard.view'), (req, res) => {
       };
     };
     upcomingEvents = rows.map(mapEvent);
+    const next = upcomingEvents[0];
+    if (next) {
+      next.lineup = (db
+        .prepare(
+          `SELECT f.id, f.name, ef.status, ef.set_start AS setStart, ef.set_end AS setEnd FROM event_fiches ef JOIN fiches f ON f.id = ef.fiche_id
+           WHERE ef.event_id = ? AND ef.role = 'artiste' AND ef.status <> 'refuse'
+           ORDER BY (ef.set_start IS NULL), ef.set_start, f.name COLLATE NOCASE`,
+        )
+        .all(next.id) as Record<string, any>[]).map((a) => ({ id: a.id, name: a.name, status: a.status, setStart: a.setStart ?? null, setEnd: a.setEnd ?? null }));
+    }
     eventProgress = upcomingEvents.slice(0, 5);
   }
 
@@ -230,7 +242,18 @@ dashboardRouter.get('/', requirePerm('dashboard.view'), (req, res) => {
     };
   }
 
+  // L'équipe : qui porte quoi, et combien de tâches ouvertes chacun a.
+  const team = (db
+    .prepare(
+      `SELECT u.id, u.first_name AS firstName, u.last_name AS lastName, u.title,
+              (SELECT COUNT(*) FROM task_assignees ta JOIN tasks t ON t.id = ta.task_id JOIN task_statuses ts ON ts.id = t.status_id
+               WHERE ta.user_id = u.id AND ts.is_done = 0) AS openTasks
+       FROM users u WHERE u.status = 'active' ORDER BY u.first_name COLLATE NOCASE, u.last_name COLLATE NOCASE`,
+    )
+    .all() as Record<string, any>[]).map((m) => ({ id: m.id, firstName: m.firstName, lastName: m.lastName, title: m.title ?? '', openTasks: Number(m.openTasks) }));
+
   res.json({
+    team,
     cards: {
       myTasks: myTaskCount,
       openTasks: openTasksCount,

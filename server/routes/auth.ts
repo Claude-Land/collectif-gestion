@@ -43,10 +43,10 @@ const loginLimiter = rateLimit({
 });
 
 const DEMO_ACCOUNTS = [
-  { label: 'Administration', name: 'Camille Laurent', email: 'admin@collectif.test', password: 'Admin123!', role: 'Administrateur' },
-  { label: 'Responsable', name: 'Sofia Benali', email: 'responsable@collectif.test', password: 'Demo123!', role: 'Responsable' },
-  { label: 'Membre', name: 'Thomas Moreau', email: 'membre@collectif.test', password: 'Demo123!', role: 'Membre' },
-  { label: 'Collaboratrice externe', name: 'Inès Roux', email: 'externe@collectif.test', password: 'Demo123!', role: 'Collaborateur externe' },
+  { label: 'Julien', name: 'Julien', email: 'julien@noctra.test', password: 'Noctra123!', role: 'Supervision' },
+  { label: 'Marine', name: 'Marine', email: 'marine@noctra.test', password: 'Noctra123!', role: 'Réseaux & com' },
+  { label: 'Abdi', name: 'Abdi', email: 'abdi@noctra.test', password: 'Noctra123!', role: 'Logistique & lieux' },
+  { label: 'Esteban', name: 'Esteban', email: 'esteban@noctra.test', password: 'Noctra123!', role: 'Membre' },
 ];
 
 authRouter.get('/demo-accounts', (_req, res) => {
@@ -131,7 +131,7 @@ authRouter.post(
       throw badRequest('Le nouveau mot de passe doit être différent de l’actuel.');
     }
     const hash = await hashPassword(data.newPassword);
-    db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, nowIso(), user.id);
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?').run(hash, nowIso(), user.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').run(user.id, req.sessionId ?? 0);
     logActivity({
       actorId: user.id,

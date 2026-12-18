@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, type ReactN
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost, ApiError } from '../lib/api';
 
-export type RoleLite = { id: number; name: string; systemKey: string | null };
 
 export type AuthUser = {
   id: number;
@@ -14,7 +13,9 @@ export type AuthUser = {
   status: string;
   createdAt: string;
   lastLoginAt: string | null;
-  roles: RoleLite[];
+  title: string;
+  mustChangePassword: boolean;
+  responsibilities: { label: string; isSupport: boolean }[];
   permissions: string[];
 };
 

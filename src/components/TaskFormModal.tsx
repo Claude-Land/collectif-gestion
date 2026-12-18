@@ -1,50 +1,60 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost, errorMessage } from '../lib/api';
 import { fromDateTimeLocal } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Button, Field, Modal } from './ui';
-import { TASK_PRIORITIES } from '../../shared/permissions';
+import { Avatar, Eye } from './ui';
+import { ChoiceGrid, Wizard, type WizardStep } from './Wizard';
 import { taskCreateSchema } from '../../shared/schemas';
 import type { MemberOption } from './MentionTextarea';
 
+const pad = (n: number) => String(n).padStart(2, '0');
+const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return isoDay(d);
+};
+const nextSaturday = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7));
+  return isoDay(d);
+};
+
+type When = 'today' | 'tomorrow' | 'weekend' | 'week' | 'pick' | 'none';
+
+/** Nouvelle tâche, en quatre questions simples. */
 export function TaskFormModal({
   open,
   onClose,
   defaultEventId,
+  defaultDomain,
   defaultPhaseId,
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   defaultEventId?: number | null;
+  defaultDomain?: string;
   defaultPhaseId?: number | null;
   onSaved?: (detail: any) => void;
 }) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [eventId, setEventId] = useState('');
-  const [phaseId, setPhaseId] = useState('');
-  const [statusId, setStatusId] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [startDate, setStartDate] = useState('');
-  const [dueDate, setDueDate] = useState('');
+  const [showDetails, setShowDetails] = useState(false);
+  const [eventId, setEventId] = useState<number | 0>(0);
   const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
-  const [dependsOnIds, setDependsOnIds] = useState<number[]>([]);
-  const [depFilter, setDepFilter] = useState('');
+  const [when, setWhen] = useState<When>('none');
+  const [pickedDay, setPickedDay] = useState('');
+  const [priority, setPriority] = useState('medium');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const statusesQuery = useQuery({
-    queryKey: ['task-statuses'],
-    queryFn: () => apiGet<{ statuses: any[] }>('/api/task-statuses'),
-    enabled: open && can('tasks.view'),
-  });
   const usersQuery = useQuery({
     queryKey: ['user-options'],
     queryFn: () => apiGet<{ users: MemberOption[] }>('/api/users/options'),
@@ -54,90 +64,51 @@ export function TaskFormModal({
   const eventsQuery = useQuery({
     queryKey: ['events', 'options'],
     queryFn: () => apiGet<{ events: any[] }>('/api/events?archived=include'),
-    enabled: open && can('events.view'),
+    enabled: open && can('events.view') && !defaultEventId,
   });
-  const eventDetailQuery = useQuery({
-    queryKey: ['event', eventId, 'phases-for-task'],
-    queryFn: () => apiGet<any>(`/api/events/${eventId}`),
-    enabled: open && !!eventId && can('events.view'),
-  });
-  const tasksQuery = useQuery({
-    queryKey: ['tasks', 'for-dependencies'],
-    queryFn: () => apiGet<{ tasks: any[] }>('/api/tasks'),
-    enabled: open && can('tasks.view'),
-  });
-
-  const statuses = statusesQuery.data?.statuses ?? [];
-  const users = usersQuery.data?.users ?? [];
-  const events = (eventsQuery.data?.events ?? []).filter((e: any) => !e.archivedAt || String(e.id) === eventId);
-  const phases: any[] = eventDetailQuery.data?.phases ?? [];
 
   useEffect(() => {
     if (!open) return;
     setTitle('');
     setDescription('');
-    setEventId(defaultEventId ? String(defaultEventId) : '');
-    setPhaseId(defaultPhaseId ? String(defaultPhaseId) : '');
-    setPriority('medium');
-    setStartDate('');
-    setDueDate('');
+    setShowDetails(false);
+    setEventId(defaultEventId ?? 0);
     setAssigneeIds([]);
-    setDependsOnIds([]);
-    setDepFilter('');
+    setWhen('none');
+    setPickedDay('');
+    setPriority('medium');
     setError(null);
-    setStatusId('');
-  }, [open, defaultEventId, defaultPhaseId]);
+  }, [open, defaultEventId]);
 
-  useEffect(() => {
-    if (!open) return;
-    if (!statusId && statuses.length) {
-      const def = statuses.find((s: any) => s.isDefault) ?? statuses[0];
-      setStatusId(String(def.id));
-    }
-  }, [open, statuses, statusId]);
+  const users = [...(usersQuery.data?.users ?? [])].sort((a, b) => (a.id === user?.id ? -1 : b.id === user?.id ? 1 : a.firstName.localeCompare(b.firstName)));
+  const events = (eventsQuery.data?.events ?? []).filter((e: any) => !e.archivedAt && e.status !== 'cancelled' && e.status !== 'completed');
 
-  const candidateDependencies = useMemo(() => {
-    const q = depFilter.trim().toLowerCase();
-    return (tasksQuery.data?.tasks ?? [])
-      .filter((t: any) => !t.statusIsDone)
-      .filter((t: any) => !q || `${t.title} ${t.eventName ?? ''}`.toLowerCase().includes(q));
-  }, [tasksQuery.data, depFilter]);
+  const dueDay = when === 'today' ? inDays(0) : when === 'tomorrow' ? inDays(1) : when === 'weekend' ? nextSaturday() : when === 'week' ? inDays(7) : when === 'pick' ? pickedDay : '';
 
-  const toggleId = (list: number[], id: number, checked: boolean, setter: (next: number[]) => void) => {
-    setter(checked ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id));
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const finish = async () => {
     setError(null);
-    const startIso = startDate ? fromDateTimeLocal(startDate) : null;
-    const dueIso = dueDate ? fromDateTimeLocal(dueDate) : null;
-    if (startIso && dueIso && dueIso < startIso) {
-      setError('L’échéance doit être postérieure à la date de début.');
-      return;
-    }
     const payload = {
       title: title.trim(),
       description: description.trim(),
-      eventId: eventId ? Number(eventId) : null,
-      phaseId: phaseId ? Number(phaseId) : null,
-      statusId: statusId ? Number(statusId) : undefined,
+      eventId: eventId || null,
+      phaseId: eventId && eventId === defaultEventId && defaultPhaseId ? defaultPhaseId : null,
       priority,
-      startDate: startIso,
-      dueDate: dueIso,
+      domain: defaultDomain ?? 'general',
+      startDate: null,
+      dueDate: dueDay ? fromDateTimeLocal(`${dueDay}T20:00`) : null,
       assigneeIds,
-      dependsOnIds,
+      dependsOnIds: [],
     };
     const parsed = taskCreateSchema.safeParse(payload);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Vérifiez les informations saisies.');
+      setError(parsed.error.issues[0]?.message ?? 'Il manque quelque chose.');
       return;
     }
     setSaving(true);
     try {
       const res = await apiPost<any>('/api/tasks', parsed.data);
       queryClient.setQueryData(['task', res.task.id], res);
-      toast.success('Tâche créée.');
+      toast.success('C’est noté !');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -153,169 +124,148 @@ export function TaskFormModal({
     }
   };
 
-  return (
-    <Modal
-      open={open}
-      onClose={() => {
-        if (!saving) onClose();
-      }}
-      title="Nouvelle tâche"
-      subtitle="Décrivez la tâche, fixez son échéance et attribuez-la à un ou plusieurs membres."
-      size="lg"
-      footer={
+  const steps: WizardStep[] = [
+    {
+      key: 'title',
+      title: 'Qu’est-ce qu’il faut faire ?',
+      canNext: title.trim().length > 0,
+      content: (
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Annuler
-          </Button>
-          <Button type="submit" form="task-create-form" loading={saving}>
-            Créer la tâche
-          </Button>
-        </>
-      }
-    >
-      <form id="task-create-form" className="stack" onSubmit={submit} noValidate>
-        {error && (
-          <div className="form-error-banner" role="alert">
-            {error}
-          </div>
-        )}
-        <div className="form-grid">
-          <Field label="Titre de la tâche" required full>
-            <input
-              className="input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex. Préparer le planning des bénévoles"
-              maxLength={200}
-              autoFocus
-              required
-            />
-          </Field>
-          <Field label="Description" full>
+          <input
+            className="input wz-big-input"
+            autoFocus
+            maxLength={200}
+            placeholder="Ex. réserver la sono"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label="La tâche"
+          />
+          {showDetails ? (
             <textarea
               className="textarea"
-              rows={3}
+              rows={4}
+              placeholder="Les détails utiles"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Contexte, attendus, liens utiles…"
-              maxLength={5000}
+              aria-label="Détails"
             />
-          </Field>
-          <Field label="Événement" hint="Optionnel — rattache la tâche à un événement et à ses phases.">
-            <select
-              className="select"
-              value={eventId}
-              onChange={(e) => {
-                setEventId(e.target.value);
-                setPhaseId('');
-              }}
-              disabled={!can('events.view')}
-            >
-              <option value="">Aucun événement (tâche du collectif)</option>
-              {events.map((ev: any) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.name}
-                  {ev.archivedAt ? ' (archivé)' : ''}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Phase de préparation" hint={eventId ? 'Regroupe la tâche dans une phase de l’événement.' : 'Choisissez d’abord un événement.'}>
-            <select className="select" value={phaseId} onChange={(e) => setPhaseId(e.target.value)} disabled={!eventId}>
-              <option value="">Aucune phase</option>
-              {phases.map((p: any) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Statut">
-            <select className="select" value={statusId} onChange={(e) => setStatusId(e.target.value)}>
-              {statuses.map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Priorité">
-            <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)}>
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Date de début">
-            <input className="input" type="datetime-local" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          </Field>
-          <Field label="Échéance">
-            <input className="input" type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </Field>
-        </div>
-
-        <div className="form-section">
-          <div className="form-section-title">Membres assignés</div>
-          <p className="small muted" style={{ marginTop: -4, marginBottom: 8 }}>
-            Les membres assignés reçoivent une notification et retrouvent la tâche dans « Mes tâches ».
-          </p>
-          {users.length === 0 ? (
-            <p className="small muted">Aucun membre actif disponible.</p>
           ) : (
-            <div className="checkbox-grid">
-              {users.map((u) => (
-                <label className="check" key={u.id}>
-                  <input
-                    type="checkbox"
-                    checked={assigneeIds.includes(u.id)}
-                    onChange={(e) => toggleId(assigneeIds, u.id, e.target.checked, setAssigneeIds)}
-                  />
-                  <span>
-                    {u.firstName} {u.lastName}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <button type="button" className="link-btn wz-link" onClick={() => setShowDetails(true)}>
+              + Ajouter des détails
+            </button>
           )}
-        </div>
+        </>
+      ),
+    },
+  ];
 
-        {can('tasks.view') && (
-          <div className="form-section">
-            <div className="form-section-title">Dépendances (optionnel)</div>
-            <p className="small muted" style={{ marginTop: -4, marginBottom: 8 }}>
-              La tâche ne pourra pas être terminée tant que les tâches prérequises ne le sont pas. Les cycles sont refusés.
-            </p>
+  if (!defaultEventId && can('events.view')) {
+    steps.push({
+      key: 'event',
+      title: 'C’est pour quel événement ?',
+      content: (
+        <ChoiceGrid
+          columns={1}
+          value={eventId}
+          onChange={setEventId}
+          options={[
+            { value: 0, label: 'Aucun en particulier', hint: 'Une tâche du collectif' },
+            ...events.map((ev: any) => {
+              const start = new Date(ev.startAt);
+              return {
+                value: ev.id as number,
+                label: ev.name,
+                hint: start.toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' }),
+                icon: (
+                  <Eye size={40} tone={ev.status === 'draft' ? 'bleu' : 'or'}>
+                    {start.getDate()}
+                  </Eye>
+                ),
+              };
+            }),
+          ]}
+        />
+      ),
+    });
+  }
+
+  steps.push(
+    {
+      key: 'who',
+      title: 'Qui s’en occupe ?',
+      optional: true,
+      content: (
+        <ChoiceGrid
+          multiple
+          columns={2}
+          value={assigneeIds}
+          onChange={setAssigneeIds}
+          options={users.map((u) => ({
+            value: u.id,
+            label: u.id === user?.id ? `${u.firstName} (moi)` : u.firstName,
+            icon: <Avatar firstName={u.firstName} lastName={u.lastName} id={u.id} size="sm" />,
+          }))}
+        />
+      ),
+    },
+    {
+      key: 'when',
+      title: 'Pour quand ?',
+      canNext: when !== 'pick' || !!pickedDay,
+      content: (
+        <>
+          <ChoiceGrid
+            columns={2}
+            value={when}
+            onChange={setWhen}
+            options={[
+              { value: 'today', label: 'Aujourd’hui' },
+              { value: 'tomorrow', label: 'Demain' },
+              { value: 'weekend', label: 'Ce week-end' },
+              { value: 'week', label: 'Dans une semaine' },
+              { value: 'pick', label: 'Choisir une date' },
+              { value: 'none', label: 'Pas de date' },
+            ]}
+          />
+          {when === 'pick' && (
             <input
-              className="input input-sm"
-              style={{ maxWidth: 300, marginBottom: 8 }}
-              placeholder="Filtrer les tâches prérequises…"
-              value={depFilter}
-              onChange={(e) => setDepFilter(e.target.value)}
+              type="date"
+              className="input"
+              min={inDays(0)}
+              value={pickedDay}
+              onChange={(e) => setPickedDay(e.target.value)}
+              aria-label="Date"
+              autoFocus
             />
-            <div className="checkbox-grid">
-              {candidateDependencies.length === 0 ? (
-                <span className="small muted">Aucune tâche ouverte disponible.</span>
-              ) : (
-                candidateDependencies.map((t: any) => (
-                  <label className="check" key={t.id}>
-                    <input
-                      type="checkbox"
-                      checked={dependsOnIds.includes(t.id)}
-                      onChange={(e) => toggleId(dependsOnIds, t.id, e.target.checked, setDependsOnIds)}
-                    />
-                    <span>
-                      {t.title}
-                      {t.eventName ? <span className="muted small"> · {t.eventName}</span> : null}
-                    </span>
-                  </label>
-                ))
-              )}
-            </div>
+          )}
+          <div className="wz-inline">
+            <span>C’est pressé ?</span>
+            <ChoiceGrid
+              columns={3}
+              value={priority}
+              onChange={setPriority}
+              options={[
+                { value: 'medium', label: 'Normal' },
+                { value: 'high', label: 'Important' },
+                { value: 'urgent', label: 'Urgent' },
+              ]}
+            />
           </div>
-        )}
-      </form>
-    </Modal>
+        </>
+      ),
+    },
+  );
+
+  return (
+    <Wizard
+      open={open}
+      onClose={onClose}
+      title="Nouvelle tâche"
+      steps={steps}
+      onFinish={finish}
+      finishLabel="Créer la tâche"
+      saving={saving}
+      error={error}
+    />
   );
 }

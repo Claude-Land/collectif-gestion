@@ -9,7 +9,6 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar, Button, EmptyState, ErrorState, Field, LoadingBlock, Modal, PageHeader } from '../components/ui';
 import { MentionTextarea } from '../components/MentionTextarea';
-import '../styles-comms.css';
 
 type CommsMember = {
   id: number;
@@ -253,8 +252,7 @@ export default function MessagesPage() {
   return (
     <div className="page comms-page">
       <PageHeader
-        title="Messagerie"
-        subtitle="Échangez en direct ou en groupe avec les membres du collectif."
+        title="Messages"
         actions={
           <Button icon={<Plus size={16} />} onClick={openNewConversation}>
             Nouvelle conversation
@@ -293,7 +291,6 @@ export default function MessagesPage() {
                 compact
                 icon={<MessageSquare size={22} />}
                 title="Aucune conversation"
-                description="Démarrez un échange direct ou créez un groupe avec les membres de votre équipe."
                 action={
                   <Button size="sm" variant="subtle" icon={<Plus size={14} />} onClick={openNewConversation}>
                     Nouvelle conversation
@@ -302,7 +299,7 @@ export default function MessagesPage() {
               />
             )}
             {conversationsQuery.isSuccess && conversations.length > 0 && filteredConversations.length === 0 && (
-              <EmptyState compact icon={<Search size={20} />} title="Aucun résultat" description="Aucune conversation ne correspond à cette recherche." />
+              <EmptyState compact icon={<Search size={20} />} title="Aucun résultat" />
             )}
             {filteredConversations.map((c) => {
               const prefix = c.lastMessage
@@ -342,10 +339,9 @@ export default function MessagesPage() {
         <section className="comms-chat-pane" aria-label="Conversation active">
           {activeId === null && (
             <div className="comms-chat-empty">
-              <EmptyState
+              <EmptyState art="enceinte"
                 icon={<MessageSquare size={24} />}
                 title="Sélectionnez une conversation"
-                description="Choisissez un échange dans la liste ou créez une nouvelle conversation pour commencer."
                 action={
                   <Button variant="secondary" icon={<Plus size={15} />} onClick={openNewConversation}>
                     Nouvelle conversation
@@ -398,7 +394,6 @@ export default function MessagesPage() {
                       compact
                       icon={<MessageSquare size={20} />}
                       title="Démarrez la conversation"
-                      description="Envoyez le premier message ci-dessous."
                     />
                   </div>
                 )}
@@ -487,7 +482,6 @@ export default function MessagesPage() {
         open={newOpen}
         onClose={() => !creating && setNewOpen(false)}
         title="Nouvelle conversation"
-        subtitle="Message direct avec un membre ou groupe de discussion."
         size="md"
         footer={
           <>

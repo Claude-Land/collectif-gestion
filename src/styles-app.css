@@ -37,7 +37,7 @@
   align-items: flex-start;
   gap: 8px;
   background: var(--info-soft);
-  color: #1e3a8a;
+  color: var(--info);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 13px;
@@ -52,8 +52,8 @@
   flex-wrap: wrap;
   gap: 10px;
   background: var(--warning-soft);
-  color: #7a4406;
-  border: 1px solid #f0d391;
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
   border-radius: 11px;
   padding: 11px 14px;
   font-size: 13.5px;
@@ -63,7 +63,7 @@
 .warning-banner-danger {
   background: var(--danger-soft);
   color: var(--danger);
-  border-color: #f1bdb5;
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
 /* Le bouton menu mobile ne doit pas être écrasé par .icon-btn sur grand écran. */
@@ -116,7 +116,7 @@
 .due-overdue { background: var(--danger-soft); color: var(--danger); }
 .due-today { background: var(--warning-soft); color: var(--warning); }
 .due-soon { background: var(--info-soft); color: var(--info); }
-.due-normal { background: #eef1f0; color: #46554f; }
+.due-normal { background: var(--surface-3); color: var(--text-soft); }
 .due-none { background: var(--surface-3); color: var(--muted); }
 .due-pill-time { opacity: 0.85; }
 
@@ -142,7 +142,7 @@
 .dash-stat:hover {
   text-decoration: none;
   border-color: var(--border-strong);
-  box-shadow: 0 6px 18px rgba(15, 35, 28, 0.08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
   transform: translateY(-1px);
 }
 .dash-stat-green { --stat-color: var(--success); --stat-bg: var(--success-soft); }
@@ -211,7 +211,7 @@
   line-height: 1.05;
   text-decoration: none;
 }
-.dash-event-date:hover { text-decoration: none; background: #d8ebe4; }
+.dash-event-date:hover { text-decoration: none; background: var(--primary-soft); }
 .dash-event-day { font-size: 19px; font-weight: 750; }
 .dash-event-month { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
 .dash-event-body { flex: 1; min-width: 0; }
@@ -249,7 +249,7 @@
   margin-top: 1px;
   flex-shrink: 0;
   color: transparent;
-  background: #fff;
+  background: var(--surface);
 }
 .dash-task-check svg { display: none; }
 .dash-task-check-late { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
@@ -397,7 +397,7 @@
   border-radius: 8px;
   border: 1px solid transparent;
 }
-.team-picker-row-on { background: #fff; border-color: var(--border); }
+.team-picker-row-on { background: var(--surface); border-color: var(--border); }
 .team-picker-row .check { flex: 1 1 200px; align-items: center; }
 .team-picker-row .check input { margin-top: 0; }
 .team-role-input { flex: 1 1 220px; max-width: 300px; }
@@ -425,7 +425,7 @@
 }
 .calendar-title h2 { font-size: 17.5px; font-weight: 690; letter-spacing: -0.2px; }
 .calendar-nav { display: flex; align-items: center; gap: 4px; }
-.calendar-arrow { border: 1px solid var(--border); background: #fff; }
+.calendar-arrow { border: 1px solid var(--border); background: var(--surface); }
 .calendar-scroll { overflow-x: auto; padding-bottom: 2px; }
 .calendar-weekdays {
   display: grid;
@@ -455,7 +455,7 @@
   padding: 7px 8px;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  background: #fff;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -464,7 +464,7 @@
 .calendar-cell-out { background: var(--surface-2); }
 .calendar-cell-out .calendar-day span { color: var(--muted); }
 .calendar-cell-out .calendar-items { opacity: 0.72; }
-.calendar-cell-today { background: var(--primary-softer); box-shadow: inset 0 0 0 1px rgba(28, 107, 87, 0.3); }
+.calendar-cell-today { background: var(--primary-softer); box-shadow: inset 0 0 0 1px rgba(230, 200, 142, 0.3); }
 .calendar-day {
   display: flex;
   align-items: center;
@@ -505,8 +505,8 @@
 }
 .calendar-item-event,
 .calendar-item-task {
-  background: color-mix(in srgb, var(--item-color, #2563eb) 12%, #fff);
-  color: color-mix(in srgb, var(--item-color, #2563eb) 72%, #111);
+  background: color-mix(in srgb, var(--item-color, #9cc0f5) 16%, var(--surface));
+  color: color-mix(in srgb, var(--item-color, #9cc0f5) 60%, #fff);
 }
 .calendar-item-button { cursor: pointer; }
 .calendar-item-button:hover { text-decoration: none; filter: brightness(0.96); }
@@ -532,7 +532,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
 }
 .attachment-item {
   display: flex;
@@ -597,7 +597,7 @@
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  background: #fff;
+  background: var(--surface);
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
@@ -605,8 +605,8 @@
   white-space: nowrap;
 }
 .filter-toggle:hover { background: var(--surface-2); }
-.filter-toggle-active { background: var(--primary-soft); border-color: #9cc8b9; color: var(--primary-hover); }
-.filter-toggle-danger { background: var(--danger-soft); border-color: #efb4ac; color: var(--danger); }
+.filter-toggle-active { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 35%, transparent); color: var(--primary-hover); }
+.filter-toggle-danger { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); }
 
 .task-table td { vertical-align: middle; }
 .task-table tbody tr:hover .task-title-link { color: var(--primary); }
@@ -674,7 +674,7 @@
   color: var(--muted);
 }
 .kanban-card {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 11px;
@@ -685,11 +685,11 @@
   gap: 6px;
   transition: box-shadow 0.15s, border-color 0.15s, opacity 0.15s;
 }
-.kanban-card:hover { border-color: #b9c8c1; box-shadow: 0 5px 16px rgba(15, 35, 28, 0.09); }
+.kanban-card:hover { border-color: var(--muted); box-shadow: 0 5px 16px rgba(0, 0, 0, 0.36); }
 .kanban-card[draggable='true'] { cursor: grab; }
 .kanban-card-dragging { opacity: 0.45; border-style: dashed; }
 .kanban-card-top { display: flex; align-items: center; }
-.kanban-grip { color: #a9b6b0; }
+.kanban-grip { color: var(--muted); }
 .kanban-card h4 { font-size: 13.5px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 .kanban-event { font-size: 12px; color: var(--muted); margin-top: -2px; }
 .kanban-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -805,7 +805,7 @@ button.dep-title:hover { color: var(--primary); text-decoration: underline; }
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 11px;
-  background: #fff;
+  background: var(--surface);
 }
 .status-row-order { display: flex; flex-direction: column; gap: 0; }
 .status-row-order .icon-btn { width: 24px; height: 20px; border-radius: 5px; }
@@ -946,7 +946,7 @@ button.dep-title:hover { color: var(--primary); text-decoration: underline; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: #fff;
+  background: var(--surface);
 }
 .phase-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .phase-index {

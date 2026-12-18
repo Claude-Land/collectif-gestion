@@ -114,7 +114,6 @@ export function BudgetItemModal({
         if (!saving) onClose();
       }}
       title={item ? 'Modifier la ligne budgétaire' : 'Ajouter au budget prévisionnel'}
-      subtitle="Le budget prévisionnel est comparé automatiquement aux dépenses et recettes réelles de l’événement."
       size="md"
       footer={
         <>
@@ -145,7 +144,7 @@ export function BudgetItemModal({
               autoFocus
             />
           </Field>
-          <Field label="Montant prévu (€)" required>
+          <Field label="Montant prévu (CHF)" required>
             <input
               className="input"
               type="number"
@@ -156,7 +155,7 @@ export function BudgetItemModal({
               placeholder="0,00"
             />
           </Field>
-          <Field label="Libellé" full hint="Optionnel — précise la nature de l’enveloppe budgétaire.">
+          <Field label="Libellé" full>
             <input
               className="input"
               value={label}
@@ -329,11 +328,6 @@ export function EntryModal({
         if (!saving) onClose();
       }}
       title={entry ? 'Modifier l’écriture financière' : kind === 'expense' ? 'Nouvelle dépense' : 'Nouvelle recette'}
-      subtitle={
-        entry
-          ? 'Mettez à jour le montant, le paiement ou les informations de facture.'
-          : 'Enregistrez une dépense ou une recette réelle. Une facture peut être associée via son numéro puis jointe en pièce jointe.'
-      }
       size="lg"
       footer={
         <>
@@ -359,7 +353,7 @@ export function EntryModal({
               <option value="income">Recette</option>
             </select>
           </Field>
-          <Field label="Montant (€)" required error={fieldErrors.amountCents}>
+          <Field label="Montant (CHF)" required error={fieldErrors.amountCents}>
             <input
               className="input"
               type="number"
@@ -446,7 +440,6 @@ export function EntryModal({
             <Field
               label="Échéance de paiement"
               error={fieldErrors.dueDate}
-              hint="Utilisée pour signaler les paiements en retard."
             >
               <input
                 className="input"
@@ -464,7 +457,7 @@ export function EntryModal({
         <div className="form-section">
           <div className="form-section-title">Facture</div>
           <div className="form-grid">
-            <Field label="Numéro de facture" error={fieldErrors.invoiceNumber} hint="Unique pour cet événement. Renseigner un numéro classe l’écriture dans les factures.">
+            <Field label="Numéro de facture" error={fieldErrors.invoiceNumber}>
               <input
                 className="input"
                 value={invoiceNumber}

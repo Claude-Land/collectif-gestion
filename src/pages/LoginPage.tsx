@@ -1,34 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  CalendarCheck2,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  MessageSquareText,
-  ShieldCheck,
-  Sparkles,
-  SquareCheckBig,
-  Wallet,
-  Boxes,
-} from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, errorMessage } from '../lib/api';
 import { Avatar, Button, Field, Spinner } from '../components/ui';
+import emblemUrl from '../assets/3d/embleme-880.webp';
+import emblemSmallUrl from '../assets/3d/embleme-440.webp';
+import wordmarkUrl from '../assets/wordmark.webp';
 
 type DemoAccount = { label: string; name: string; email: string; password: string; role: string };
-
-const FEATURES = [
-  { icon: CalendarCheck2, label: 'Événements, phases et équipes' },
-  { icon: SquareCheckBig, label: 'Tâches, Kanban et dépendances' },
-  { icon: Boxes, label: 'Matériel, réservations et lieux' },
-  { icon: Wallet, label: 'Budgets, dépenses et factures' },
-  { icon: MessageSquareText, label: 'Messagerie, annonces et mentions' },
-  { icon: ShieldCheck, label: 'Rôles et permissions sur mesure' },
-];
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -89,74 +70,42 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="login-page">
-      <section className="login-visual">
-        <div className="login-brand">
-          <div className="brand-mark">
-            <Sparkles size={20} />
-          </div>
-          <span>Collectif</span>
-        </div>
-        <div className="login-hero">
-          <span className="eyebrow">
-            <Sparkles size={13} /> Espace de gestion interne
-          </span>
-          <h1>
-            Tout votre collectif,
-            <br />
-            <em>au même endroit.</em>
-          </h1>
-          <p>
-            Organisez vos événements, répartissez les tâches, suivez les budgets et coordonnez les équipes depuis un seul
-            espace clair et fiable.
-          </p>
-          <div className="login-features">
-            {FEATURES.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <div className="login-feature" key={feature.label}>
-                  <Icon size={16} />
-                  <span>{feature.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <div className="login-foot">Accès réservé aux membres du collectif · Toutes les actions sont journalisées.</div>
+    <div className="nx-login">
+      <section className="nx-login-visual" aria-hidden="true">
+        <img className="nx-login-emblem" src={emblemUrl} srcSet={`${emblemSmallUrl} 440w, ${emblemUrl} 880w`} sizes="(max-width: 900px) 220px, 440px" alt="" />
       </section>
 
-      <section className="login-panel">
-        <div className="login-card">
-          <h2>Connexion</h2>
-          <p>Retrouvez vos événements, vos tâches et votre équipe.</p>
+      <section className="nx-login-panel">
+        <div className="nx-login-card">
+          <img className="nx-login-word" src={wordmarkUrl} alt="NØCTRA" />
           {error && (
             <div className="form-error-banner" role="alert">
               {error}
             </div>
           )}
           <form className="login-form" onSubmit={submit} noValidate>
-            <Field label="Adresse e-mail" required>
+            <Field label="E-mail">
               <div className="input-with-icon">
                 <Mail size={16} />
                 <input
                   className="input"
                   type="email"
                   autoComplete="email"
-                  placeholder="prenom@collectif.fr"
+                  placeholder="prenom@exemple.ch"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoFocus
                 />
               </div>
             </Field>
-            <Field label="Mot de passe" required>
+            <Field label="Mot de passe">
               <div className="input-with-icon">
                 <Lock size={16} />
                 <input
                   className="input"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  placeholder="Votre mot de passe"
+                  
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -172,47 +121,32 @@ export default function LoginPage() {
               </div>
             </Field>
             <Button type="submit" size="lg" loading={submitting} icon={!submitting ? <ArrowRight size={17} /> : undefined}>
-              {submitting ? 'Connexion…' : 'Se connecter'}
+              {submitting ? 'Connexion…' : 'Entrer'}
             </Button>
           </form>
 
           {demoQuery.data?.enabled && demoQuery.data.accounts.length > 0 && (
-            <div className="demo-box">
-              <div className="demo-box-title">Comptes de démonstration · connexion en un clic</div>
-              <div className="demo-accounts">
-                {demoQuery.data.accounts.map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    className="demo-account"
-                    onClick={() => void quickLogin(account)}
-                    disabled={demoLoading !== null || submitting}
-                  >
-                    <Avatar
-                      firstName={account.name.split(' ')[0]}
-                      lastName={account.name.split(' ').slice(1).join(' ')}
-                      id={account.email.length}
-                      size="sm"
-                    />
-                    <span className="demo-account-info">
-                      <strong>
-                        {account.name} · {account.label}
-                      </strong>
-                      <span>
-                        {account.email} — {account.password}
-                      </span>
-                    </span>
-                    {demoLoading === account.email ? <Spinner size={16} /> : <ArrowRight size={15} className="muted" />}
-                  </button>
-                ))}
-              </div>
-              <p className="small muted mt-8" style={{ marginBottom: 0 }}>
-                Ces comptes présentent les différents rôles et les droits associés. À désactiver en production
-                (<code>DEMO_MODE=0</code>).
-              </p>
+            <div className="nx-demo">
+              <span>Démo</span>
+              {demoQuery.data.accounts.map((account, index) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  onClick={() => void quickLogin(account)}
+                  disabled={demoLoading !== null || submitting}
+                  title={`${account.name} · ${account.role}`}
+                >
+                  {demoLoading === account.email ? (
+                    <Spinner size={14} />
+                  ) : (
+                    <Avatar firstName={account.name.split(' ')[0]} lastName={account.name.split(' ').slice(1).join(' ')} id={index} size="sm" />
+                  )}
+                  {account.name.split(' ')[0]}
+                </button>
+              ))}
             </div>
           )}
-          <p className="login-note">Mot de passe oublié ? Contactez un administrateur du collectif.</p>
+          <p className="nx-login-foot">Mot de passe oublié ? Demande à l’admin du serveur.</p>
         </div>
       </section>
     </div>

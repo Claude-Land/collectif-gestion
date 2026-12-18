@@ -7,11 +7,9 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
-  Clock,
   FileText,
   History as HistoryIcon,
   ListChecks,
-  MapPin,
   MessageCircle,
   Package,
   Pencil,
@@ -23,24 +21,13 @@ import {
   X,
 } from 'lucide-react';
 import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from '../lib/api';
-import { formatDateOnly, formatDateTime, formatEventPeriod, relativeTime } from '../lib/format';
+import { formatDateOnly, formatDateTime, formatEventPeriod, relativeTime, formatCents } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import {
-  Avatar,
-  AvatarStack,
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Field,
-  LoadingBlock,
-  PageHeader,
-  ProgressBar,
-  Tabs,
-} from '../components/ui';
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Field, LoadingBlock, PageHeader, ProgressBar, Tabs, Eye } from '../components/ui';
 import { EventFormModal } from '../components/EventFormModal';
+import { EventLinks } from '../components/EventLinks';
+import { Publications } from '../components/Publications';
 import { TaskExplorer } from '../components/TaskExplorer';
 import { TaskFormModal } from '../components/TaskFormModal';
 import { FinancePanel } from '../components/FinancePanel';
@@ -49,10 +36,18 @@ import { CommentsSection } from '../components/CommentsSection';
 import { ReservationModal } from '../components/ReservationModal';
 import { EVENT_STATUSES, RESOURCE_CATEGORIES, labelFor } from '../../shared/permissions';
 
-type DetailTab = 'overview' | 'tasks' | 'finance' | 'resources' | 'documents' | 'comments' | 'history';
+type DetailTab = 'overview' | 'lineup' | 'contacts' | 'tasks' | 'finance' | 'comm' | 'media' | 'resources' | 'documents' | 'comments' | 'history';
 
 const TAB_ALIASES: Record<string, DetailTab> = {
   overview: 'overview',
+  programmation: 'lineup',
+  lineup: 'lineup',
+  contacts: 'contacts',
+  communication: 'comm',
+  comm: 'comm',
+  photo: 'media',
+  media: 'media',
+  logistique: 'resources',
   taches: 'tasks',
   tasks: 'tasks',
   finances: 'finance',
@@ -110,7 +105,12 @@ function reservationLabel(status: string): string {
   }
 }
 
-const EMPTY_PHASE_FORM = { name: '', description: '', startDate: '', endDate: '' };
+const EMPTY_PHASE_FORM = {
+  name: '',
+  description: '',
+  startDate: '',
+  endDate: '',
+};
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -141,10 +141,16 @@ export default function EventDetailPage() {
   const [newMemberRole, setNewMemberRole] = useState('');
   const [teamBusy, setTeamBusy] = useState<string | null>(null);
   const [teamError, setTeamError] = useState<string | null>(null);
-  const [editingTeam, setEditingTeam] = useState<{ userId: number; teamRole: string } | null>(null);
+  const [editingTeam, setEditingTeam] = useState<{
+    userId: number;
+    teamRole: string;
+  } | null>(null);
 
   // Réservations
-  const [resModal, setResModal] = useState<{ open: boolean; reservation: any | null }>({ open: false, reservation: null });
+  const [resModal, setResModal] = useState<{
+    open: boolean;
+    reservation: any | null;
+  }>({ open: false, reservation: null });
   const [resBusy, setResBusy] = useState<number | null>(null);
 
   const detailQuery = useQuery({
@@ -222,7 +228,9 @@ export default function EventDetailPage() {
     if (!ok) return;
     setArchiveBusy(true);
     try {
-      const res = await apiPost<any>(`/api/events/${eventId}/archive`, { archived: willArchive });
+      const res = await apiPost<any>(`/api/events/${eventId}/archive`, {
+        archived: willArchive,
+      });
       queryClient.setQueryData(['event', eventId], res);
       toast.success(willArchive ? 'Événement archivé.' : 'Événement restauré.');
       await refreshEventLists();
@@ -422,7 +430,6 @@ export default function EventDetailPage() {
         <EmptyState
           icon={<CalendarDays size={24} />}
           title="Événement introuvable"
-          description="Le lien utilisé n’est pas valide."
           action={
             <Link to="/evenements" className="btn btn-primary btn-md">
               Retour aux événements
@@ -445,14 +452,16 @@ export default function EventDetailPage() {
     return (
       <Card>
         <ErrorState
-          message={
-            detailQuery.isError
-              ? errorMessage(detailQuery.error)
-              : 'Événement introuvable ou vous n’avez pas accès à cet événement.'
-          }
+          message={detailQuery.isError ? errorMessage(detailQuery.error) : 'Événement introuvable ou vous n’avez pas accès à cet événement.'}
           onRetry={() => void detailQuery.refetch()}
         />
-        <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 20 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            paddingBottom: 20,
+          }}
+        >
           <Link to="/evenements" className="btn btn-secondary btn-md">
             <ArrowLeft size={15} /> Retour aux événements
           </Link>
@@ -467,9 +476,13 @@ export default function EventDetailPage() {
 
   const tabs = [
     { key: 'overview', label: 'Vue d’ensemble' },
+    { key: 'lineup', label: 'Programmation' },
+    { key: 'contacts', label: 'Lieu & contacts' },
     { key: 'tasks', label: 'Tâches', count: event.taskCount },
-    { key: 'finance', label: 'Finances', hidden: !can('finance.view') },
-    { key: 'resources', label: 'Matériel & réservations', count: detail.counts?.reservations, hidden: !can('resources.view') },
+    { key: 'finance', label: 'Finances' },
+    { key: 'comm', label: 'Communication' },
+    { key: 'media', label: 'Photo & vidéo' },
+    { key: 'resources', label: 'Logistique' },
     { key: 'documents', label: 'Documents', count: detail.counts?.attachments },
     { key: 'comments', label: 'Échanges', count: detail.counts?.comments },
     { key: 'history', label: 'Historique' },
@@ -488,16 +501,25 @@ export default function EventDetailPage() {
           </Link>
         }
         title={
-          <span className="row-wrap" style={{ gap: 10 }}>
-            {event.name}
-            <Badge tone={statusTone(event.status)} dot>
-              {labelFor(EVENT_STATUSES, event.status)}
-            </Badge>
-            {event.archivedAt && (
-              <Badge tone="outline">
-                <Archive size={12} /> Archivé
+          <span className="nx-title-eye">
+            <Eye
+              size={66}
+              tone={event.status === 'draft' ? 'bleu' : 'or'}
+              label={`${new Date(event.startAt).getDate()} ${new Date(event.startAt).toLocaleDateString('fr-CH', { month: 'long' })}`}
+            >
+              {new Date(event.startAt).getDate()}
+            </Eye>
+            <span className="row-wrap" style={{ gap: 10 }}>
+              {event.name}
+              <Badge tone={statusTone(event.status)} dot>
+                {labelFor(EVENT_STATUSES, event.status)}
               </Badge>
-            )}
+              {event.archivedAt && (
+                <Badge tone="outline">
+                  <Archive size={12} /> Archivé
+                </Badge>
+              )}
+            </span>
           </span>
         }
         subtitle={subtitleParts.join(' · ')}
@@ -529,8 +551,8 @@ export default function EventDetailPage() {
 
       {event.archivedAt && (
         <div className="info-banner" style={{ marginBottom: 14 }}>
-          <Archive size={15} /> Cet événement est archivé. Il reste consultable et modifiable selon vos permissions ; restaurez-le
-          pour le remettre dans les événements actifs.
+          <Archive size={15} /> Cet événement est archivé. Il reste consultable et modifiable selon vos permissions ; restaurez-le pour le remettre dans les
+          événements actifs.
         </div>
       )}
 
@@ -539,120 +561,40 @@ export default function EventDetailPage() {
       <div className="mt-16">
         {tab === 'overview' && (
           <div className="stack">
-            <div className="detail-stats">
-              <Card className="detail-stat">
-                <span className="detail-stat-label">Avancement</span>
-                <strong className="detail-stat-value">{event.progress}%</strong>
-                <ProgressBar value={event.progress} thin color={event.progress === 100 ? '#157a43' : undefined} />
-                <span className="small muted">
-                  {event.doneCount}/{event.taskCount} tâche{event.taskCount > 1 ? 's' : ''} terminée{event.doneCount > 1 ? 's' : ''}
-                </span>
-              </Card>
-              <Card className="detail-stat">
-                <span className="detail-stat-label">Équipe</span>
-                <strong className="detail-stat-value">{team.length + (event.manager ? 1 : 0)}</strong>
-                <span className="small muted">
-                  {event.manager ? `Responsable : ${event.manager.firstName} ${event.manager.lastName}` : 'Aucun responsable principal'}
-                </span>
-              </Card>
-              <Card className="detail-stat">
-                <span className="detail-stat-label">Documents</span>
-                <strong className="detail-stat-value">{detail.counts?.attachments ?? 0}</strong>
-                <button type="button" className="link-btn small" onClick={() => setTab('documents')}>
-                  Voir les documents
-                </button>
-              </Card>
-              <Card className="detail-stat">
-                <span className="detail-stat-label">Échanges</span>
-                <strong className="detail-stat-value">{detail.counts?.comments ?? 0}</strong>
-                <button type="button" className="link-btn small" onClick={() => setTab('comments')}>
-                  Ouvrir les commentaires
-                </button>
-              </Card>
+            <div className="ov-stats">
+              <button type="button" className="ov-stat" onClick={() => setTab('tasks')}>
+                <span>Préparation</span>
+                <strong>{event.progress}%</strong>
+                <ProgressBar value={event.progress} thin color={event.progress === 100 ? '#8fd6a8' : undefined} />
+                <small>
+                  {event.doneCount}/{event.taskCount} tâches
+                </small>
+              </button>
+              <button type="button" className="ov-stat" onClick={() => document.getElementById('ev-team')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                <span>Équipe</span>
+                <strong>{team.length + (event.manager ? 1 : 0)}</strong>
+                <small>{event.manager ? `${event.manager.firstName} responsable` : 'Sans responsable'}</small>
+              </button>
+              <button type="button" className="ov-stat" onClick={() => setTab('documents')}>
+                <span>Documents</span>
+                <strong>{detail.counts?.attachments ?? 0}</strong>
+                <small>{detail.counts?.comments ?? 0} message{(detail.counts?.comments ?? 0) > 1 ? 's' : ''}</small>
+              </button>
               {can('finance.view') && (
-                <Card className="detail-stat">
-                  <span className="detail-stat-label">Budget & dépenses</span>
-                  {financeSummary ? (
-                    <>
-                      <strong className="detail-stat-value">
-                        {financeSummary.expenseCents > financeSummary.plannedCents && financeSummary.plannedCents > 0 ? '⚠ ' : ''}
-                        {(financeSummary.expenseCents / 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                      </strong>
-                      <span className="small muted">
-                        dépensés sur {(financeSummary.plannedCents / 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € prévus
-                      </span>
-                      <button type="button" className="link-btn small" onClick={() => setTab('finance')}>
-                        Suivi financier
-                      </button>
-                    </>
-                  ) : (
-                    <span className="small muted">Chargement…</span>
-                  )}
-                </Card>
+                <button type="button" className="ov-stat" onClick={() => setTab('finance')}>
+                  <span>Budget</span>
+                  <strong className={financeSummary && financeSummary.plannedCents > 0 && financeSummary.expenseCents > financeSummary.plannedCents ? 'ov-over' : ''}>
+                    {financeSummary ? formatCents(financeSummary.expenseCents) : '…'}
+                  </strong>
+                  <small>{financeSummary ? `sur ${formatCents(financeSummary.plannedCents)}` : ''}</small>
+                </button>
               )}
             </div>
 
             <Card>
               <div className="event-overview-top">
                 <div className="grow">
-                  <h2 className="event-overview-title">{event.name}</h2>
-                  <div className="event-overview-meta">
-                    <span>
-                      <Clock size={14} /> {formatEventPeriod(event.startAt, event.endAt)}
-                    </span>
-                    {place && (
-                      <span>
-                        <MapPin size={14} /> {event.location || event.venueName}
-                        {event.venueName && event.location ? ` · lieu référencé : ${event.venueName}` : ''}
-                      </span>
-                    )}
-                    <span>
-                      <CalendarDays size={14} /> Créé le {formatDateTime(event.createdAt)}
-                    </span>
-                  </div>
-                  <p className="event-overview-desc">
-                    {event.description || 'Aucune description renseignée pour cet événement.'}
-                  </p>
-                </div>
-                <div className="event-overview-people">
-                  <div>
-                    <span className="small muted">Responsable principal</span>
-                    {event.manager ? (
-                      <div className="row" style={{ gap: 8, marginTop: 4 }}>
-                        <Avatar
-                          id={event.manager.id}
-                          firstName={event.manager.firstName}
-                          lastName={event.manager.lastName}
-                          size="sm"
-                        />
-                        <div>
-                          <strong>
-                            {event.manager.firstName} {event.manager.lastName}
-                          </strong>
-                          <div className="small muted">{event.manager.email}</div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="small muted" style={{ marginTop: 4 }}>
-                        Aucun responsable désigné
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <span className="small muted">Équipe organisatrice</span>
-                    <div style={{ marginTop: 6 }}>
-                      {team.length > 0 ? (
-                        <div className="row-wrap" style={{ gap: 8 }}>
-                          <AvatarStack users={team} max={8} size="sm" />
-                          <span className="small muted">{team.length} membre{team.length > 1 ? 's' : ''}</span>
-                        </div>
-                      ) : (
-                        <div className="small muted" style={{ marginTop: 4 }}>
-                          Aucun membre dans l’équipe
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  {event.description ? <p className="event-overview-desc">{event.description}</p> : <p className="event-overview-desc muted">Pas encore de description.</p>}
                 </div>
               </div>
             </Card>
@@ -664,7 +606,6 @@ export default function EventDetailPage() {
                     <h3>
                       <ListChecks size={17} /> Phases de préparation
                     </h3>
-                    <p className="small muted">Découpez la préparation et suivez l’avancement de chaque étape.</p>
                   </div>
                   {permissions?.canEdit && !phaseFormOpen && (
                     <Button variant="secondary" size="sm" icon={<Plus size={15} />} onClick={openAddPhase}>
@@ -684,7 +625,12 @@ export default function EventDetailPage() {
                         <input
                           className="input"
                           value={phaseFields.name}
-                          onChange={(e) => setPhaseFields({ ...phaseFields, name: e.target.value })}
+                          onChange={(e) =>
+                            setPhaseFields({
+                              ...phaseFields,
+                              name: e.target.value,
+                            })
+                          }
                           placeholder="Ex. Communication, Logistique…"
                           maxLength={100}
                           autoFocus
@@ -696,7 +642,12 @@ export default function EventDetailPage() {
                             className="input"
                             type="date"
                             value={phaseFields.startDate}
-                            onChange={(e) => setPhaseFields({ ...phaseFields, startDate: e.target.value })}
+                            onChange={(e) =>
+                              setPhaseFields({
+                                ...phaseFields,
+                                startDate: e.target.value,
+                              })
+                            }
                           />
                         </Field>
                         <Field label="Fin (optionnel)">
@@ -704,7 +655,12 @@ export default function EventDetailPage() {
                             className="input"
                             type="date"
                             value={phaseFields.endDate}
-                            onChange={(e) => setPhaseFields({ ...phaseFields, endDate: e.target.value })}
+                            onChange={(e) =>
+                              setPhaseFields({
+                                ...phaseFields,
+                                endDate: e.target.value,
+                              })
+                            }
                           />
                         </Field>
                       </div>
@@ -712,7 +668,12 @@ export default function EventDetailPage() {
                         <input
                           className="input"
                           value={phaseFields.description}
-                          onChange={(e) => setPhaseFields({ ...phaseFields, description: e.target.value })}
+                          onChange={(e) =>
+                            setPhaseFields({
+                              ...phaseFields,
+                              description: e.target.value,
+                            })
+                          }
                           placeholder="Objectif de la phase…"
                           maxLength={1000}
                         />
@@ -729,12 +690,7 @@ export default function EventDetailPage() {
                   </form>
                 )}
                 {phases.length === 0 ? (
-                  <EmptyState
-                    compact
-                    icon={<ListChecks size={20} />}
-                    title="Aucune phase de préparation"
-                    description="Ajoutez des phases (communication, logistique, jour J…) pour structurer les tâches de l’événement."
-                  />
+                  <EmptyState compact icon={<ListChecks size={20} />} title="Aucune phase de préparation" />
                 ) : (
                   <ul className="phase-list">
                     {phases.map((phase, index) => (
@@ -746,8 +702,7 @@ export default function EventDetailPage() {
                               <strong>{phase.name}</strong>
                               {phase.startDate || phase.endDate ? (
                                 <span className="small muted">
-                                  {phase.startDate ? formatDateOnly(phase.startDate) : '…'} →{' '}
-                                  {phase.endDate ? formatDateOnly(phase.endDate) : '…'}
+                                  {phase.startDate ? formatDateOnly(phase.startDate) : '…'} → {phase.endDate ? formatDateOnly(phase.endDate) : '…'}
                                 </span>
                               ) : null}
                             </div>
@@ -766,7 +721,8 @@ export default function EventDetailPage() {
                               }}
                               title="Voir toutes les tâches de l’événement"
                             >
-                              {phase.doneCount}/{phase.taskCount} tâche{phase.taskCount > 1 ? 's' : ''}
+                              {phase.doneCount}/{phase.taskCount} tâche
+                              {phase.taskCount > 1 ? 's' : ''}
                             </button>
                             {permissions?.canEdit && (
                               <>
@@ -795,7 +751,7 @@ export default function EventDetailPage() {
                         </div>
                         <div className="row" style={{ gap: 8 }}>
                           <div className="grow">
-                            <ProgressBar value={phase.progress} thin color={phase.progress === 100 && phase.taskCount > 0 ? '#157a43' : undefined} />
+                            <ProgressBar value={phase.progress} thin color={phase.progress === 100 && phase.taskCount > 0 ? '#8fd6a8' : undefined} />
                           </div>
                           <span className="small muted nowrap">{phase.progress}%</span>
                         </div>
@@ -805,16 +761,12 @@ export default function EventDetailPage() {
                 )}
               </Card>
 
-              <Card className="detail-card">
+              <Card className="detail-card" id="ev-team">
                 <div className="finance-block-head">
                   <div>
                     <h3>
                       <Users size={17} /> Équipe organisatrice
                     </h3>
-                    <p className="small muted">
-                      Plusieurs membres peuvent être responsables de domaines différents. Ils voient l’événement et reçoivent
-                      les notifications liées.
-                    </p>
                   </div>
                 </div>
                 {teamError && (
@@ -827,12 +779,7 @@ export default function EventDetailPage() {
                   <span className="small muted">Responsable principal</span>
                   {event.manager ? (
                     <div className="team-row">
-                      <Avatar
-                        id={event.manager.id}
-                        firstName={event.manager.firstName}
-                        lastName={event.manager.lastName}
-                        size="sm"
-                      />
+                      <Avatar id={event.manager.id} firstName={event.manager.firstName} lastName={event.manager.lastName} size="sm" />
                       <div className="grow">
                         <strong>
                           {event.manager.firstName} {event.manager.lastName}
@@ -891,13 +838,7 @@ export default function EventDetailPage() {
                                 >
                                   <CheckCircle2 size={16} />
                                 </button>
-                                <button
-                                  type="button"
-                                  className="icon-btn"
-                                  onClick={() => setEditingTeam(null)}
-                                  aria-label="Annuler"
-                                  title="Annuler"
-                                >
+                                <button type="button" className="icon-btn" onClick={() => setEditingTeam(null)} aria-label="Annuler" title="Annuler">
                                   <X size={16} />
                                 </button>
                               </div>
@@ -919,7 +860,12 @@ export default function EventDetailPage() {
                               <button
                                 type="button"
                                 className="icon-btn"
-                                onClick={() => setEditingTeam({ userId: member.id, teamRole: member.teamRole ?? '' })}
+                                onClick={() =>
+                                  setEditingTeam({
+                                    userId: member.id,
+                                    teamRole: member.teamRole ?? '',
+                                  })
+                                }
                                 aria-label={`Modifier le rôle de ${member.firstName} ${member.lastName}`}
                                 title="Modifier le rôle"
                               >
@@ -949,12 +895,7 @@ export default function EventDetailPage() {
                       <UserPlus size={14} /> Ajouter un membre
                     </div>
                     <div className="team-add-row">
-                      <select
-                        className="select"
-                        value={newMemberId}
-                        onChange={(e) => setNewMemberId(e.target.value)}
-                        aria-label="Choisir un membre à ajouter"
-                      >
+                      <select className="select" value={newMemberId} onChange={(e) => setNewMemberId(e.target.value)} aria-label="Choisir un membre à ajouter">
                         <option value="">Choisir un membre…</option>
                         {teamCandidates.map((u) => (
                           <option key={u.id} value={u.id}>
@@ -992,9 +933,27 @@ export default function EventDetailPage() {
           </div>
         )}
 
+        {(tab === 'lineup' || tab === 'contacts') && (
+          <EventLinks key={tab} eventId={eventId} lineup={tab === 'lineup'} eventStart={event.startAt} placeId={event.venueId ?? null} />
+        )}
+
         {tab === 'tasks' && <TaskExplorer lockedEventId={eventId} initialView="list" />}
 
+        {tab === 'comm' && (
+          <div className="stack">
+            <Publications eventId={eventId} />
+            <TaskExplorer key="communication" lockedEventId={eventId} lockedDomain="communication" />
+          </div>
+        )}
+        {tab === 'media' && <TaskExplorer key="photo_video" lockedEventId={eventId} lockedDomain="photo_video" />}
+
         {tab === 'finance' && can('finance.view') && <FinancePanel eventId={eventId} />}
+
+        {tab === 'resources' && (
+          <div style={{ marginBottom: 14 }}>
+            <TaskExplorer key="logistique" lockedEventId={eventId} lockedDomain="logistique" />
+          </div>
+        )}
 
         {tab === 'resources' && can('resources.view') && (
           <Card className="detail-card">
@@ -1003,10 +962,6 @@ export default function EventDetailPage() {
                 <h3>
                   <Package size={17} /> Matériel & réservations
                 </h3>
-                <p className="small muted">
-                  Attribuez du matériel du collectif à cet événement. La disponibilité est contrôlée à la réservation pour
-                  éviter toute surcharge.
-                </p>
               </div>
               {canReserve && (
                 <Button icon={<Plus size={15} />} size="sm" onClick={() => setResModal({ open: true, reservation: null })}>
@@ -1022,11 +977,6 @@ export default function EventDetailPage() {
               <EmptyState
                 icon={<Package size={24} />}
                 title="Aucun matériel réservé pour cet événement"
-                description={
-                  canReserve
-                    ? 'Réservez du matériel depuis l’inventaire du collectif : la période et la quantité sont vérifiées automatiquement.'
-                    : 'Aucune réservation n’est associée à cet événement pour le moment.'
-                }
                 action={
                   canReserve ? (
                     <Button icon={<Plus size={15} />} onClick={() => setResModal({ open: true, reservation: null })}>
@@ -1046,7 +996,9 @@ export default function EventDetailPage() {
                       <th>Statut</th>
                       <th>Réservé par</th>
                       <th>Notes</th>
-                      <th aria-label="Actions" />
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1107,7 +1059,12 @@ export default function EventDetailPage() {
                                     className="icon-btn"
                                     title="Modifier la réservation"
                                     aria-label={`Modifier la réservation de ${r.resourceName}`}
-                                    onClick={() => setResModal({ open: true, reservation: r })}
+                                    onClick={() =>
+                                      setResModal({
+                                        open: true,
+                                        reservation: r,
+                                      })
+                                    }
                                     disabled={busy}
                                   >
                                     <Pencil size={15} />
@@ -1143,10 +1100,6 @@ export default function EventDetailPage() {
                 <h3>
                   <FileText size={17} /> Documents de l’événement
                 </h3>
-                <p className="small muted">
-                  Conventions, plans, devis, autorisations… Les fichiers sont stockés sur le serveur et téléchargeables
-                  uniquement par les membres autorisés.
-                </p>
               </div>
               <Link to="/ressources" className="btn btn-secondary btn-sm">
                 Bibliothèque partagée
@@ -1157,7 +1110,9 @@ export default function EventDetailPage() {
               entityId={eventId}
               canManage={!!permissions?.canEdit}
               onChanged={() => {
-                void queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+                void queryClient.invalidateQueries({
+                  queryKey: ['event', eventId],
+                });
               }}
             />
           </Card>
@@ -1170,9 +1125,6 @@ export default function EventDetailPage() {
                 <h3>
                   <MessageCircle size={17} /> Échanges liés à l’événement
                 </h3>
-                <p className="small muted">
-                  Posez vos questions, partagez des informations et mentionnez des membres avec « @ » pour les notifier.
-                </p>
               </div>
             </div>
             {commentsQuery.isLoading ? (
@@ -1186,9 +1138,16 @@ export default function EventDetailPage() {
                 comments={commentsQuery.data?.comments ?? []}
                 canComment
                 onCommentsChange={(comments) => {
-                  queryClient.setQueryData(['comments', 'event', eventId], { comments });
-                  patchDetail((old) => ({ ...old, counts: { ...old.counts, comments: comments.length } }));
-                  void queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+                  queryClient.setQueryData(['comments', 'event', eventId], {
+                    comments,
+                  });
+                  patchDetail((old) => ({
+                    ...old,
+                    counts: { ...old.counts, comments: comments.length },
+                  }));
+                  void queryClient.invalidateQueries({
+                    queryKey: ['event', eventId],
+                  });
                 }}
               />
             )}
@@ -1202,13 +1161,12 @@ export default function EventDetailPage() {
                 <h3>
                   <HistoryIcon size={17} /> Historique des modifications
                 </h3>
-                <p className="small muted">
-                  Toutes les actions importantes liées à l’événement : informations, équipe, phases, tâches, documents,
-                  finances et réservations.
-                </p>
               </div>
               {activityQuery.data?.total != null && (
-                <span className="small muted">{activityQuery.data.total} action{activityQuery.data.total > 1 ? 's' : ''}</span>
+                <span className="small muted">
+                  {activityQuery.data.total} action
+                  {activityQuery.data.total > 1 ? 's' : ''}
+                </span>
               )}
             </div>
             {activityQuery.isLoading ? (
@@ -1216,12 +1174,7 @@ export default function EventDetailPage() {
             ) : activityQuery.isError ? (
               <ErrorState message={errorMessage(activityQuery.error)} onRetry={() => void activityQuery.refetch()} />
             ) : (activityQuery.data?.items ?? []).length === 0 ? (
-              <EmptyState
-                compact
-                icon={<HistoryIcon size={20} />}
-                title="Aucune action enregistrée"
-                description="Les modifications apportées à cet événement apparaîtront ici."
-              />
+              <EmptyState compact icon={<HistoryIcon size={20} />} title="Aucune action enregistrée" />
             ) : (
               <ul className="task-history">
                 {activityQuery.data!.items.map((item: any) => (

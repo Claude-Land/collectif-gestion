@@ -152,19 +152,19 @@ export const DEFAULT_ROLES: DefaultRoleDefinition[] = [
 ];
 
 export const EVENT_STATUSES = [
-  { value: 'draft', label: 'Brouillon', color: '#64748b' },
-  { value: 'planned', label: 'Planifié', color: '#2563eb' },
-  { value: 'ongoing', label: 'En cours', color: '#d97706' },
-  { value: 'completed', label: 'Terminé', color: '#16a34a' },
-  { value: 'cancelled', label: 'Annulé', color: '#dc2626' },
+  { value: 'draft', label: 'Brouillon', color: '#8b8476' },
+  { value: 'planned', label: 'Planifié', color: '#9fc2f3' },
+  { value: 'ongoing', label: 'En cours', color: '#eab866' },
+  { value: 'completed', label: 'Terminé', color: '#8fd6a8' },
+  { value: 'cancelled', label: 'Annulé', color: '#ef8476' },
 ] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number]['value'];
 
 export const TASK_PRIORITIES = [
-  { value: 'low', label: 'Basse', color: '#64748b', rank: 1 },
-  { value: 'medium', label: 'Normale', color: '#2563eb', rank: 2 },
-  { value: 'high', label: 'Haute', color: '#d97706', rank: 3 },
-  { value: 'urgent', label: 'Urgente', color: '#dc2626', rank: 4 },
+  { value: 'low', label: 'Basse', color: '#8b8476', rank: 1 },
+  { value: 'medium', label: 'Normale', color: '#9fc2f3', rank: 2 },
+  { value: 'high', label: 'Haute', color: '#eab866', rank: 3 },
+  { value: 'urgent', label: 'Urgente', color: '#ef8476', rank: 4 },
 ] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number]['value'];
 
@@ -186,32 +186,33 @@ export const RESOURCE_CONDITIONS = [
 ] as const;
 
 export const RESOURCE_STATUSES = [
-  { value: 'active', label: 'En service', color: '#16a34a' },
-  { value: 'maintenance', label: 'En maintenance', color: '#d97706' },
-  { value: 'retired', label: 'Retiré', color: '#64748b' },
+  { value: 'active', label: 'En service', color: '#8fd6a8' },
+  { value: 'maintenance', label: 'En maintenance', color: '#eab866' },
+  { value: 'retired', label: 'Retiré', color: '#8b8476' },
 ] as const;
 
 export const RESERVATION_STATUSES = [
-  { value: 'reserved', label: 'Réservé', color: '#2563eb' },
-  { value: 'checked_out', label: 'Sorti', color: '#d97706' },
-  { value: 'returned', label: 'Retourné', color: '#16a34a' },
-  { value: 'cancelled', label: 'Annulé', color: '#64748b' },
+  { value: 'reserved', label: 'Réservé', color: '#9fc2f3' },
+  { value: 'checked_out', label: 'Sorti', color: '#eab866' },
+  { value: 'returned', label: 'Retourné', color: '#8fd6a8' },
+  { value: 'cancelled', label: 'Annulé', color: '#8b8476' },
 ] as const;
 
 export const DOCUMENT_CATEGORIES = [
-  { value: 'contract', label: 'Contrat' },
-  { value: 'authorization', label: 'Autorisation' },
-  { value: 'plan', label: 'Plan' },
-  { value: 'invoice', label: 'Facture' },
-  { value: 'charter', label: 'Charte' },
-  { value: 'other', label: 'Autre' },
+  { value: 'visual', label: 'Visuels' },
+  { value: 'contract', label: 'Contrats' },
+  { value: 'invoice', label: 'Factures' },
+  { value: 'authorization', label: 'Autorisations' },
+  { value: 'plan', label: 'Plans' },
+  { value: 'charter', label: 'Chartes' },
+  { value: 'other', label: 'Divers' },
 ] as const;
 
 export const DEFAULT_TASK_STATUSES = [
-  { name: 'À faire', color: '#64748b', position: 0, isDone: false },
-  { name: 'En cours', color: '#2563eb', position: 1, isDone: false },
-  { name: 'En relecture', color: '#d97706', position: 2, isDone: false },
-  { name: 'Terminé', color: '#16a34a', position: 3, isDone: true },
+  { name: 'À faire', color: '#8b8476', position: 0, isDone: false },
+  { name: 'En cours', color: '#9fc2f3', position: 1, isDone: false },
+  { name: 'En relecture', color: '#eab866', position: 2, isDone: false },
+  { name: 'Terminé', color: '#8fd6a8', position: 3, isDone: true },
 ];
 
 export const BUDGET_CATEGORY_SUGGESTIONS = [

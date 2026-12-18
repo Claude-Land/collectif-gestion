@@ -1,48 +1,36 @@
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity,
+  Check,
+  Flag,
   AlertTriangle,
-  ArrowRight,
   Bell,
   CalendarDays,
-  CalendarRange,
   CheckCircle2,
   Clock,
-  ListTodo,
   MapPin,
   Megaphone,
-  SquareCheckBig,
-  TrendingUp,
+  Plus,
   Users,
-  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiGet } from '../lib/api';
-import {
-  dueMeta,
-  formatCents,
-  formatEventPeriod,
-  formatTime,
-  relativeTime,
-  roleSummary,
-} from '../lib/format';
+import { apiGet, apiPatch, errorMessage } from '../lib/api';
+import { useToast } from '../context/ToastContext';
+import { dueMeta, formatEventPeriod, formatTime, relativeTime } from '../lib/format';
 import { truncateMention } from '../lib/mentions';
 import {
   Avatar,
   AvatarStack,
   Badge,
-  BadgeWithColor,
-  Button,
   Card,
   EmptyState,
+  Eye,
   ErrorState,
   LoadingBlock,
-  PageHeader,
   ProgressBar,
   SectionTitle,
 } from '../components/ui';
-import { EVENT_STATUSES, TASK_PRIORITIES, labelFor } from '../../shared/permissions';
+import { EVENT_STATUSES, labelFor } from '../../shared/permissions';
 
 type TaskLite = {
   id: number;
@@ -67,45 +55,46 @@ type TaskLinkProps = {
   overdue?: boolean;
 };
 
-function PriorityBadge({ priority }: { priority: string }) {
-  const p = TASK_PRIORITIES.find((item) => item.value === priority);
-  const tone = priority === 'urgent' ? 'red' : priority === 'high' ? 'amber' : priority === 'medium' ? 'blue' : 'neutral';
-  return <Badge tone={tone}>{p?.label ?? priority}</Badge>;
-}
-
-function TaskRow({ task, showEvent = true, showAssignees = false, overdue = false }: TaskLinkProps) {
+function TaskRow({ task, showEvent = true, showAssignees = false, overdue = false, onDone }: TaskLinkProps & { onDone?: (task: any) => void }) {
   const due = dueMeta(task.dueDate);
   return (
-    <Link to={`/taches?task=${task.id}`} className="dash-task">
-      <span className={`dash-task-check ${overdue ? 'dash-task-check-late' : ''}`}>
-        {overdue ? <AlertTriangle size={15} /> : <SquareCheckBig size={15} />}
-      </span>
-      <div className="dash-task-main">
-        <div className="dash-task-title">{task.title}</div>
-        <div className="dash-task-meta">
-          <PriorityBadge priority={task.priority} />
-          <BadgeWithColor color={task.statusColor}>{task.statusName}</BadgeWithColor>
-          {showEvent && task.eventName && (
-            <span className="dash-task-event">
-              <CalendarDays size={12} /> {task.eventName}
-            </span>
+    <div className="dash-task">
+      {onDone ? (
+        <button
+          type="button"
+          className={`nx-check ${overdue ? 'nx-check-late' : ''}`}
+          onClick={() => onDone(task)}
+          aria-label={`Marquer « ${task.title} » comme terminée`}
+          title="Terminer"
+        >
+          <Check size={14} strokeWidth={3} />
+        </button>
+      ) : (
+        <span className={`dash-task-check ${overdue ? 'dash-task-check-late' : ''}`}>
+          <AlertTriangle size={15} />
+        </span>
+      )}
+      <Link to={`/taches?task=${task.id}`} className="dash-task-main">
+        <span className="dash-task-title">
+          {(task.priority === 'urgent' || task.priority === 'high') && (
+            <Flag size={13} className={`tl-flag tl-flag-${task.priority}`} aria-label={task.priority === 'urgent' ? 'Urgente' : 'Haute'} />
           )}
+          {task.title}
+        </span>
+        <span className="dash-task-meta">
+          {showEvent && task.eventName && <span className="dash-task-event">{task.eventName}</span>}
           {task.subtaskCount > 0 && (
             <span className="muted small">
-              {task.doneSubtaskCount}/{task.subtaskCount} sous-tâches
+              {task.doneSubtaskCount}/{task.subtaskCount}
             </span>
           )}
-        </div>
-      </div>
+        </span>
+      </Link>
       <div className="dash-task-side">
-        {task.dueDate && (
-          <span className={`due-pill due-${overdue ? 'overdue' : due.tone}`}>
-            <Clock size={12} /> {overdue ? due.label : due.label}
-          </span>
-        )}
+        {task.dueDate && <span className={`tl-due ${overdue || due.overdue ? 'tl-late' : due.tone === 'today' || due.tone === 'soon' ? 'tl-soon' : ''}`}>{shortDay(task.dueDate)}</span>}
         {showAssignees && <AvatarStack users={task.assignees} max={3} size="xs" />}
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -124,8 +113,42 @@ const statusTone = (status: string): 'neutral' | 'green' | 'blue' | 'amber' | 'r
   }
 };
 
+/** « Aujourd’hui », « Demain » ou « 23 déc. ». */
+function shortDay(iso: string): string {
+  const d = new Date(iso);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(new Date())) / 86400000);
+  if (diff === 0) return 'Aujourd’hui';
+  if (diff === 1) return 'Demain';
+  if (diff === -1) return 'Hier';
+  return d.toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' });
+}
+
+/** Compte à rebours jusqu’au début de l’événement, en jours calendaires. */
+function countdown(startAt: string, endAt: string): { value: string; unit: string; aria: string } {
+  const now = new Date();
+  const start = new Date(startAt);
+  if (now >= start && now <= new Date(endAt)) return { value: 'Live', unit: 'en cours', aria: 'en cours' };
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(start) - day(now)) / 86400000);
+  if (days <= 0)
+    return {
+      value: formatTime(startAt),
+      unit: 'ce soir',
+      aria: `ce soir à ${formatTime(startAt)}`,
+    };
+  if (days === 1) return { value: '1', unit: 'jour', aria: 'demain' };
+  return { value: String(days), unit: 'jours', aria: `dans ${days} jours` };
+}
+
 export default function DashboardPage() {
   const { user, can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const statusesQuery = useQuery({
+    queryKey: ['task-statuses'],
+    queryFn: () => apiGet<{ statuses: any[] }>('/api/task-statuses'),
+  });
   const dashboardQuery = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiGet<any>('/api/dashboard'),
@@ -138,225 +161,145 @@ export default function DashboardPage() {
   }
   const data = dashboardQuery.data;
   const cards = data.cards;
-  const isExternal = !can('tasks.view_all') && can('tasks.view');
 
   const stats = [
     {
-      label: 'Mes tâches ouvertes',
+      label: 'À faire pour moi',
       value: cards.myTasks,
-      icon: SquareCheckBig,
-      tone: 'green',
       href: '/taches?mine=1',
-      hint: cards.myTasks ? 'À traiter ou en cours' : 'Rien ne vous est assigné',
-      hidden: !can('tasks.view'),
+      alert: false,
     },
     {
-      label: 'Tâches en retard',
+      label: 'En retard',
       value: cards.overdueTasks,
-      icon: AlertTriangle,
-      tone: cards.overdueTasks > 0 ? 'red' : 'green',
       href: '/taches?overdue=1',
-      hint: cards.overdueTasks ? 'Échéance dépassée' : 'Aucun retard',
-      hidden: !can('tasks.view'),
+      alert: cards.overdueTasks > 0,
     },
     {
-      label: 'Tâches en cours',
+      label: 'Ouvertes',
       value: cards.openTasks,
-      icon: ListTodo,
-      tone: 'blue',
       href: '/taches',
-      hint: isExternal ? 'Vos tâches à réaliser' : 'Toutes les tâches ouvertes',
-      hidden: !can('tasks.view'),
+      alert: false,
     },
     {
-      label: 'Événements à venir',
+      label: 'À venir',
       value: cards.upcomingEvents,
-      icon: CalendarRange,
-      tone: 'amber',
       href: '/evenements',
-      hint: can('events.view_all') ? 'Tous les événements actifs' : 'Événements qui vous concernent',
-      hidden: !can('events.view'),
+      alert: false,
     },
-  ].filter((s) => !s.hidden);
+  ];
+  const finishTask = async (task: any) => {
+    const done = statusesQuery.data?.statuses.find((s: any) => s.isDone);
+    if (!done) return;
+    try {
+      await apiPatch(`/api/tasks/${task.id}`, { statusId: done.id });
+      toast.success('Tâche terminée.');
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+  const hour = new Date().getHours();
+  const hello = hour >= 18 || hour < 5 ? 'Bonsoir' : 'Bonjour';
+  const next = data.upcomingEvents[0] as any | undefined;
+  const others = data.upcomingEvents.slice(1);
+  const team = (data.team ?? []) as {
+    id: number;
+    firstName: string;
+    lastName: string;
+    title: string;
+    openTasks: number;
+  }[];
 
   return (
     <>
-      <PageHeader
-        title={`Bonjour, ${user?.firstName} 👋`}
-        subtitle={
-          <>
-            {roleSummary(user?.roles ?? [])} · Voici l’activité du collectif et les sujets qui comptent aujourd’hui.
-          </>
-        }
-        actions={
-          <>
-            {can('tasks.create') && (
-              <Link to="/taches?new=1" className="btn btn-secondary">
-                <SquareCheckBig size={16} /> Nouvelle tâche
-              </Link>
-            )}
-            {can('events.create') && (
-              <Link to="/evenements?new=1" className="btn btn-primary">
-                <CalendarDays size={16} /> Nouvel événement
-              </Link>
-            )}
-          </>
-        }
-      />
-
-      {stats.length > 0 && (
-        <div className="dash-stats" style={{ gridTemplateColumns: `repeat(${Math.min(stats.length, 4)}, minmax(0, 1fr))` }}>
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <Link key={stat.label} to={stat.href} className={`dash-stat dash-stat-${stat.tone}`}>
-                <div className="dash-stat-top">
-                  <span className="dash-stat-icon">
-                    <Icon size={19} />
-                  </span>
-                  <span className="dash-stat-value">{stat.value}</span>
-                </div>
-                <div className="dash-stat-label">{stat.label}</div>
-                <div className="dash-stat-hint">{stat.hint}</div>
-              </Link>
-            );
-          })}
+      <header className="nx-hello">
+        <h1>
+          {hello} {user?.firstName}
+        </h1>
+        <div className="page-actions">
+          <Link to="/taches?new=1" className="btn btn-secondary">
+            <Plus size={16} /> Tâche
+          </Link>
+          <Link to="/evenements?new=1" className="btn btn-primary">
+            <Plus size={16} /> Événement
+          </Link>
         </div>
-      )}
+      </header>
 
-      {data.financeSummary && can('finance.view') && (
-        <Card className="dash-finance-strip">
-          <div className="dash-finance-intro">
-            <span className="dash-finance-icon">
-              <Wallet size={19} />
+      {next ? (
+        <section className="nx-next" aria-label="Prochain événement">
+          <Link to={`/evenements/${next.id}`} className="nx-next-dial" aria-label={`${next.name}, ${countdown(next.startAt, next.endAt).aria}`}>
+            <Eye size={150} tone={next.status === 'draft' ? 'bleu' : 'or'}>
+              {countdown(next.startAt, next.endAt).value}
+            </Eye>
+          </Link>
+          <div className="nx-next-main">
+            <span className="nx-next-kicker">
+              Prochain événement · <b>{countdown(next.startAt, next.endAt).aria}</b>
             </span>
-            <div>
-              <strong>Vue financière</strong>
+            <Link to={`/evenements/${next.id}`} className="nx-next-name">
+              {next.name}
+            </Link>
+            <div className="nx-next-meta">
               <span>
-                {data.financeSummary.eventsCount} événement{data.financeSummary.eventsCount > 1 ? 's' : ''} actif
-                {data.financeSummary.eventsCount > 1 ? 's' : ''}
+                <CalendarDays size={15} /> {formatEventPeriod(next.startAt, next.endAt)}
+              </span>
+              {(next.venueName || next.location) && (
+                <span>
+                  <MapPin size={15} /> {[next.venueName, next.location].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </div>
+            {next.lineup?.length > 0 && (
+              <ul className="nx-lineup" aria-label="Line-up">
+                {next.lineup.map((a: any) => (
+                  <li key={a.id} className={a.status === 'confirme' ? '' : 'nx-pending'}>
+                    {a.setStart && <small>{formatTime(a.setStart)}</small>}
+                    {a.name}
+                    {a.status !== 'confirme' && <span className="sr-only"> (à confirmer)</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="nx-next-progress">
+              <ProgressBar value={next.progress} label="Préparation" />
+              <span>
+                {next.doneCount}/{next.taskCount} tâches
               </span>
             </div>
           </div>
-          <div className="dash-finance-metric">
-            <span>Budget prévisionnel</span>
-            <strong>{formatCents(data.financeSummary.plannedCents)}</strong>
-          </div>
-          <div className="dash-finance-metric">
-            <span>Dépenses engagées</span>
-            <strong>{formatCents(data.financeSummary.expenseCents)}</strong>
-          </div>
-          <div className="dash-finance-metric">
-            <span>Recettes</span>
-            <strong>{formatCents(data.financeSummary.incomeCents)}</strong>
-          </div>
-          <Link to="/finances" className="btn btn-secondary btn-sm">
-            Voir les finances <ArrowRight size={14} />
-          </Link>
+        </section>
+      ) : (
+        <Card className="mb-16">
+          <EmptyState
+            art="platine"
+            title="Aucun événement à venir"
+            action={
+              <Link to="/evenements?new=1" className="btn btn-primary btn-sm">
+                Créer un événement
+              </Link>
+            }
+          />
         </Card>
       )}
 
+      <div className="nx-stats">
+        {stats.map((stat) => (
+          <Link key={stat.label} to={stat.href} className={`nx-stat ${stat.alert ? 'nx-stat-alert' : ''}`}>
+            <strong>{stat.value}</strong>
+            <span>{stat.label}</span>
+          </Link>
+        ))}
+      </div>
+
       <div className="grid grid-main-side">
         <div className="stack">
-          <section>
-            <SectionTitle
-              title="Prochains événements"
-              subtitle="Avancement global calculé à partir des tâches terminées."
-              action={
-                can('events.view') ? (
-                  <Link to="/evenements" className="link-btn small">
-                    Tous les événements
-                  </Link>
-                ) : undefined
-              }
-            />
-            {data.upcomingEvents.length === 0 ? (
-              <Card>
-                <EmptyState
-                  icon={<CalendarDays size={22} />}
-                  title="Aucun événement à venir"
-                  description="Créez un événement pour lancer la préparation et répartir les tâches."
-                  action={
-                    can('events.create') ? (
-                      <Link to="/evenements?new=1" className="btn btn-primary btn-sm">
-                        Créer un événement
-                      </Link>
-                    ) : undefined
-                  }
-                />
-              </Card>
-            ) : (
-              <div className="dash-events">
-                {data.upcomingEvents.map((event: any) => {
-                  const start = new Date(event.startAt);
-                  const month = start.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
-                  return (
-                    <Card key={event.id} className="dash-event">
-                      <Link to={`/evenements/${event.id}`} className="dash-event-date" aria-label={`Voir ${event.name}`}>
-                        <span className="dash-event-day">{start.getDate()}</span>
-                        <span className="dash-event-month">{month}</span>
-                      </Link>
-                      <div className="dash-event-body">
-                        <div className="dash-event-head">
-                          <div>
-                            <Link to={`/evenements/${event.id}`} className="dash-event-title">
-                              {event.name}
-                            </Link>
-                            <div className="dash-event-meta">
-                              <span>
-                                <CalendarDays size={13} /> {formatEventPeriod(event.startAt, event.endAt)}
-                              </span>
-                              {event.location && (
-                                <span>
-                                  <MapPin size={13} /> {event.location}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <Badge tone={statusTone(event.status)} dot>
-                            {labelFor(EVENT_STATUSES, event.status)}
-                          </Badge>
-                        </div>
-                        <div className="dash-event-foot">
-                          <div className="dash-progress">
-                            <div className="row-between small">
-                              <span className="muted">Avancement</span>
-                              <span className="strong">
-                                {event.progress}% · {event.doneCount}/{event.taskCount} tâches
-                              </span>
-                            </div>
-                            <ProgressBar value={event.progress} color={event.progress === 100 ? '#157a43' : undefined} />
-                          </div>
-                          <div className="dash-event-info">
-                            {event.manager && (
-                              <span className="dash-event-person">
-                                <Avatar
-                                  firstName={event.manager.firstName}
-                                  lastName={event.manager.lastName}
-                                  id={event.manager.id}
-                                  size="xs"
-                                />
-                                {event.manager.firstName} {event.manager.lastName}
-                              </span>
-                            )}
-                            <span className="muted small">
-                              <Users size={13} /> {event.teamCount} membre{event.teamCount > 1 ? 's' : ''}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
           {can('tasks.view') && (
             <section>
               <SectionTitle
                 title="Mes tâches"
-                subtitle="Les tâches qui vous sont personnellement assignées."
                 action={
                   <Link to="/taches?mine=1" className="link-btn small">
                     Voir mes tâches
@@ -365,16 +308,11 @@ export default function DashboardPage() {
               />
               <Card>
                 {data.myTasks.length === 0 ? (
-                  <EmptyState
-                    compact
-                    icon={<CheckCircle2 size={22} />}
-                    title="Aucune tâche ouverte ne vous est assignée"
-                    description="Vos tâches terminées restent consultables dans la page Tâches."
-                  />
+                  <EmptyState compact icon={<CheckCircle2 size={22} />} title="Aucune tâche ouverte ne vous est assignée" />
                 ) : (
                   <div className="dash-task-list">
                     {data.myTasks.map((task: TaskLite) => (
-                      <TaskRow key={task.id} task={task} showAssignees={false} />
+                      <TaskRow key={task.id} task={task} showAssignees={false} onDone={finishTask} />
                     ))}
                   </div>
                 )}
@@ -386,7 +324,6 @@ export default function DashboardPage() {
             <section>
               <SectionTitle
                 title="Tâches en retard"
-                subtitle={isExternal ? 'Vos tâches dont l’échéance est dépassée.' : 'Les échéances dépassées à traiter en priorité.'}
                 action={
                   <Link to="/taches?overdue=1" className="link-btn small">
                     Voir les retards
@@ -395,20 +332,97 @@ export default function DashboardPage() {
               />
               <Card>
                 {data.overdueTasks.length === 0 ? (
-                  <EmptyState
-                    compact
-                    icon={<CheckCircle2 size={22} />}
-                    title="Aucune tâche en retard"
-                    description="Toutes les échéances sont respectées. Continuez ainsi !"
-                  />
+                  <EmptyState compact icon={<CheckCircle2 size={22} />} title="Aucune tâche en retard" />
                 ) : (
                   <div className="dash-task-list">
                     {data.overdueTasks.map((task: TaskLite) => (
-                      <TaskRow key={task.id} task={task} overdue showAssignees />
+                      <TaskRow key={task.id} task={task} overdue showAssignees onDone={finishTask} />
                     ))}
                   </div>
                 )}
               </Card>
+            </section>
+          )}
+          {others.length > 0 && (
+            <section>
+              <SectionTitle
+                title="Ensuite"
+                action={
+                  can('events.view') ? (
+                    <Link to="/evenements" className="link-btn small">
+                      Tous les événements
+                    </Link>
+                  ) : undefined
+                }
+              />
+              {others.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    icon={<CalendarDays size={22} />}
+                    title="Rien d’autre de prévu pour l’instant"
+                    action={
+                      can('events.create') ? (
+                        <Link to="/idees" className="btn btn-secondary btn-sm">
+                          Boîte à idées
+                        </Link>
+                      ) : undefined
+                    }
+                  />
+                </Card>
+              ) : (
+                <div className="dash-events">
+                  {others.map((event: any) => {
+                    const start = new Date(event.startAt);
+                    const month = start.toLocaleDateString('fr-CH', { month: 'short' }).replace('.', '');
+                    return (
+                      <Card key={event.id} className="dash-event">
+                        <Link to={`/evenements/${event.id}`} className="nx-date" aria-label={`${event.name}, ${start.getDate()} ${month}`}>
+                          <Eye size={60} tone={event.status === 'draft' ? 'bleu' : 'or'}>
+                            {start.getDate()}
+                          </Eye>
+                          <span>{month}</span>
+                        </Link>
+                        <div className="dash-event-body">
+                          <div className="dash-event-head">
+                            <div>
+                              <Link to={`/evenements/${event.id}`} className="dash-event-title">
+                                {event.name}
+                              </Link>
+                              <div className="dash-event-meta">
+                                <span>
+                                  <CalendarDays size={13} /> {formatEventPeriod(event.startAt, event.endAt)}
+                                </span>
+                                {(event.venueName || event.location) && (
+                                  <span>
+                                    <MapPin size={13} /> {event.venueName || event.location}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <Badge tone={statusTone(event.status)} dot>
+                              {labelFor(EVENT_STATUSES, event.status)}
+                            </Badge>
+                          </div>
+                          <div className="ev-foot">
+                            <ProgressBar value={event.progress} color={event.progress === 100 ? '#8fd6a8' : undefined} label="Préparation" />
+                            <span className="ev-count">
+                              {event.doneCount}/{event.taskCount}
+                            </span>
+                            {event.manager && (
+                              <span title={`Responsable : ${event.manager.firstName}`}>
+                                <Avatar firstName={event.manager.firstName} lastName={event.manager.lastName} id={event.manager.id} size="xs" />
+                              </span>
+                            )}
+                            <span className="ev-team" title="Équipe">
+                              <Users size={13} /> {event.teamCount}
+                            </span>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           )}
         </div>
@@ -417,37 +431,66 @@ export default function DashboardPage() {
           <Card>
             <div className="card-head">
               <h2 className="row" style={{ gap: 7 }}>
-                <Bell size={16} /> Notifications
+                <Users size={15} /> L’équipe
               </h2>
-              <Link to="/notifications" className="link-btn small">
-                Tout voir
+              <Link to="/membres" className="link-btn small">
+                Tout le monde
               </Link>
             </div>
-            {data.notifications.length === 0 ? (
-              <EmptyState compact icon={<Bell size={20} />} title="Aucune notification" />
-            ) : (
-              <div className="dash-notifs">
-                {data.notifications.map((n: any) => (
-                  <Link key={n.id} to={n.link || '/notifications'} className={`dash-notif ${n.isRead ? '' : 'dash-notif-unread'}`}>
-                    <span className="dash-notif-dot" />
-                    <span className="dash-notif-body">
-                      <strong>{n.title}</strong>
-                      {n.body && <span>{truncateMention(n.body, 90)}</span>}
-                      <em>{relativeTime(n.createdAt)}</em>
+            <div className="card-body">
+              <div className="nx-crew">
+                {team.map((m) => (
+                  <Link key={m.id} to={`/profil/${m.id}`}>
+                    <Avatar firstName={m.firstName} lastName={m.lastName} id={m.id} size="sm" />
+                    <span>
+                      <strong>
+                        {m.firstName} {m.lastName}
+                      </strong>
+                      <small>{m.title || 'Membre'}</small>
+                    </span>
+                    <span className={`nx-load ${m.openTasks === 0 ? 'nx-load-free' : ''}`}>
+                      {m.openTasks === 0 ? 'Disponible' : `${m.openTasks} tâche${m.openTasks > 1 ? 's' : ''}`}
                     </span>
                   </Link>
                 ))}
               </div>
-            )}
+            </div>
           </Card>
-
-          {can('tasks.view') && (
+          {data.notifications.some((n: any) => !n.isRead) && (
             <Card>
               <div className="card-head">
                 <h2 className="row" style={{ gap: 7 }}>
-                  <Clock size={16} /> Échéances proches
+                  <Bell size={16} /> Non lu
                 </h2>
-                <span className="small muted">7 jours</span>
+                <Link to="/notifications" className="link-btn small">
+                  Tout voir
+                </Link>
+              </div>
+              {data.notifications.length === 0 ? (
+                <EmptyState compact icon={<Bell size={20} />} title="Aucune notification" />
+              ) : (
+                <div className="dash-notifs">
+                  {data.notifications.map((n: any) => (
+                    <Link key={n.id} to={n.link || '/notifications'} className={`dash-notif ${n.isRead ? '' : 'dash-notif-unread'}`}>
+                      <span className="dash-notif-dot" />
+                      <span className="dash-notif-body">
+                        <strong>{n.title}</strong>
+                        {n.body && <span>{truncateMention(n.body, 90)}</span>}
+                        <em>{relativeTime(n.createdAt)}</em>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {can('tasks.view') && data.upcomingDeadlines.length > 0 && (
+            <Card>
+              <div className="card-head">
+                <h2 className="row" style={{ gap: 7 }}>
+                  <Clock size={16} /> Cette semaine
+                </h2>
               </div>
               {data.upcomingDeadlines.length === 0 ? (
                 <EmptyState compact icon={<Clock size={20} />} title="Aucune échéance dans les 7 jours" />
@@ -461,7 +504,11 @@ export default function DashboardPage() {
                           <strong>{task.dueDate ? new Date(task.dueDate).getDate() : '—'}</strong>
                           <small>
                             {task.dueDate
-                              ? new Date(task.dueDate).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')
+                              ? new Date(task.dueDate)
+                                  .toLocaleDateString('fr-CH', {
+                                    month: 'short',
+                                  })
+                                  .replace('.', '')
                               : ''}
                           </small>
                         </span>
@@ -480,7 +527,7 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {can('announcements.view') && (
+          {can('announcements.view') && data.announcements.length > 0 && (
             <Card>
               <div className="card-head">
                 <h2 className="row" style={{ gap: 7 }}>
@@ -510,56 +557,6 @@ export default function DashboardPage() {
               )}
             </Card>
           )}
-
-          <Card>
-            <div className="card-head">
-              <h2 className="row" style={{ gap: 7 }}>
-                <Activity size={16} /> Dernières activités
-              </h2>
-              {can('audit.view') && (
-                <Link to="/journal" className="link-btn small">
-                  Journal
-                </Link>
-              )}
-            </div>
-            {data.recentActivity.length === 0 ? (
-              <EmptyState compact icon={<Activity size={20} />} title="Aucune activité récente" />
-            ) : (
-              <div className="dash-activity">
-                {data.recentActivity.map((item: any) => {
-                  const target = item.taskId
-                    ? `/taches?task=${item.taskId}`
-                    : item.eventId
-                      ? `/evenements/${item.eventId}`
-                      : null;
-                  return (
-                    <div className="dash-activity-item" key={item.id}>
-                      {item.actor ? (
-                        <Avatar firstName={item.actor.firstName} lastName={item.actor.lastName} id={item.actor.id} size="xs" />
-                      ) : (
-                        <span className="avatar avatar-xs avatar-more">
-                          <TrendingUp size={11} />
-                        </span>
-                      )}
-                      <div className="grow">
-                        <p>
-                          {target ? (
-                            <Link to={target}>{item.summary}</Link>
-                          ) : (
-                            item.summary
-                          )}
-                        </p>
-                        <span className="small muted">
-                          {relativeTime(item.createdAt)}
-                          {item.eventName && !item.taskId ? ` · ${item.eventName}` : ''}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
         </div>
       </div>
     </>

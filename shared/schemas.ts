@@ -1,5 +1,20 @@
 import { z } from 'zod';
 import { ALL_PERMISSIONS } from './permissions';
+import { EXCHANGE_CHANNELS, FICHE_CATEGORIES, IDEA_CATEGORIES, IDEA_STATUSES, LINK_ROLES, LINK_STATUSES, PUBLICATION_STATUSES, SOCIAL_NETWORKS, TASK_DOMAINS, values } from './noctra';
+
+// Messages de validation en français.
+z.config(z.locales.fr());
+
+/** Schéma de modification partielle : les valeurs par défaut de la création ne doivent pas écraser l’existant. */
+export function patchOf<Shape extends z.ZodRawShape>(shape: Shape) {
+  const entries = Object.entries(shape).map(([key, field]) => [
+    key,
+    ((field instanceof z.ZodDefault ? field.removeDefault() : field) as z.ZodType).optional(),
+  ]);
+  return z.object(Object.fromEntries(entries)) as unknown as z.ZodObject<{
+    [K in keyof Shape]: z.ZodOptional<Shape[K] extends z.ZodDefault<infer Inner> ? Inner : Shape[K]>;
+  }>;
+}
 
 export const ALL_PERMISSION_KEYS = ALL_PERMISSIONS as [string, ...string[]];
 
@@ -33,7 +48,7 @@ export const loginSchema = z.object({
 
 export const profileUpdateSchema = z.object({
   firstName: z.string().trim().min(2, 'Prénom trop court.').max(80),
-  lastName: z.string().trim().min(2, 'Nom trop court.').max(80),
+  lastName: z.string().trim().max(80).default(''),
   phone: nullableText(40),
   bio: nullableText(1000),
 });
@@ -43,25 +58,29 @@ export const changePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
+const responsibilities = z
+  .array(z.object({ label: z.string().trim().min(1).max(60), isSupport: z.boolean().default(false) }))
+  .max(20);
+
 export const userCreateSchema = z.object({
   firstName: z.string().trim().min(2, 'Prénom trop court.').max(80),
-  lastName: z.string().trim().min(2, 'Nom trop court.').max(80),
+  lastName: z.string().trim().max(80).default(''),
   email: z.string().trim().email('Adresse e-mail invalide.').max(200),
   phone: nullableText(40),
   bio: nullableText(1000),
+  title: z.string().trim().max(80).default(''),
+  responsibilities: responsibilities.default([]),
   password: passwordSchema,
-  roleIds: idList.min(1, 'Sélectionnez au moins un rôle.'),
-  status: z.enum(['active', 'disabled']).default('active'),
 });
 
 export const userUpdateSchema = z.object({
   firstName: z.string().trim().min(2).max(80).optional(),
-  lastName: z.string().trim().min(2).max(80).optional(),
+  lastName: z.string().trim().max(80).optional(),
   email: z.string().trim().email('Adresse e-mail invalide.').max(200).optional(),
   phone: nullableText(40).optional(),
   bio: nullableText(1000).optional(),
-  password: passwordSchema.optional().or(z.literal('').transform(() => undefined)),
-  roleIds: idList.min(1, 'Sélectionnez au moins un rôle.').optional(),
+  title: z.string().trim().max(80).optional(),
+  responsibilities: responsibilities.optional(),
   status: z.enum(['active', 'disabled']).optional(),
 });
 
@@ -73,12 +92,12 @@ export const roleSchema = z.object({
 
 export const taskStatusCreateSchema = z.object({
   name: z.string().trim().min(2, 'Nom du statut trop court.').max(40),
-  color: hexColor.default('#64748b'),
+  color: hexColor.default('#8b8476'),
   isDone: z.boolean().default(false),
   position: z.number().int().min(0).max(1000).optional(),
 });
 
-export const taskStatusUpdateSchema = taskStatusCreateSchema.partial();
+export const taskStatusUpdateSchema = patchOf(taskStatusCreateSchema.shape);
 
 const eventFields = {
   name: z.string().trim().min(3, 'Le nom doit contenir au moins 3 caractères.').max(160),
@@ -108,9 +127,7 @@ export const eventCreateSchema = z
     path: ['endAt'],
   });
 
-export const eventUpdateSchema = z
-  .object(eventFields)
-  .partial()
+export const eventUpdateSchema = patchOf(eventFields)
   .refine((d) => !d.startAt || !d.endAt || new Date(d.endAt).getTime() >= new Date(d.startAt).getTime(), {
     message: 'La date de fin doit être postérieure à la date de début.',
     path: ['endAt'],
@@ -123,7 +140,7 @@ export const phaseCreateSchema = z.object({
   endDate: dateOnly.nullish().or(z.literal('').transform(() => null)),
 });
 
-export const phaseUpdateSchema = phaseCreateSchema.partial();
+export const phaseUpdateSchema = patchOf(phaseCreateSchema.shape);
 
 export const teamMemberSchema = z.object({
   userId: z.number().int().positive(),
@@ -137,6 +154,7 @@ const taskFields = {
   phaseId: z.number().int().positive().nullable().optional(),
   statusId: z.number().int().positive().optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
+  domain: z.enum(values(TASK_DOMAINS)).optional(),
   dueDate: isoDateTime.nullable().optional().or(z.literal('').transform(() => null)),
   startDate: isoDateTime.nullable().optional().or(z.literal('').transform(() => null)),
   assigneeIds: idList.optional().default([]),
@@ -144,7 +162,7 @@ const taskFields = {
 };
 
 export const taskCreateSchema = z.object(taskFields);
-export const taskUpdateSchema = z.object(taskFields).partial();
+export const taskUpdateSchema = patchOf(taskFields);
 
 export const subtaskCreateSchema = z.object({
   title: z.string().trim().min(1, 'Intitulé requis.').max(200),
@@ -182,7 +200,7 @@ export const resourceFields = {
   storageLocation: nullableText(120),
 };
 export const resourceCreateSchema = z.object(resourceFields);
-export const resourceUpdateSchema = z.object(resourceFields).partial();
+export const resourceUpdateSchema = patchOf(resourceFields);
 
 export const reservationFields = {
   resourceId: z.number().int().positive(),
@@ -198,46 +216,11 @@ export const reservationCreateSchema = z
     message: 'La fin de réservation doit être après le début.',
     path: ['endAt'],
   });
-export const reservationUpdateSchema = z
-  .object(reservationFields)
-  .partial()
+export const reservationUpdateSchema = patchOf(reservationFields)
   .refine((d) => !d.startAt || !d.endAt || new Date(d.endAt).getTime() > new Date(d.startAt).getTime(), {
     message: 'La fin de réservation doit être après le début.',
     path: ['endAt'],
   });
-
-export const venueSchema = z.object({
-  name: z.string().trim().min(2, 'Nom trop court.').max(160),
-  address: z.string().trim().max(300).default(''),
-  capacity: z.coerce.number().int().min(0).max(1000000).nullable().optional(),
-  contactName: nullableText(120),
-  email: z.union([z.string().trim().email('E-mail invalide.').max(200), z.literal('')]).nullish().transform((v) => (v ? v : null)),
-  phone: nullableText(40),
-  notes: z.string().trim().max(2000).default(''),
-});
-export const venueUpdateSchema = venueSchema.partial();
-
-export const providerSchema = z.object({
-  name: z.string().trim().min(2, 'Nom trop court.').max(160),
-  service: z.string().trim().max(160).default(''),
-  contactName: nullableText(120),
-  email: z.union([z.string().trim().email('E-mail invalide.').max(200), z.literal('')]).nullish().transform((v) => (v ? v : null)),
-  phone: nullableText(40),
-  address: z.string().trim().max(300).default(''),
-  notes: z.string().trim().max(2000).default(''),
-});
-export const providerUpdateSchema = providerSchema.partial();
-
-export const contactSchema = z.object({
-  name: z.string().trim().min(2, 'Nom trop court.').max(160),
-  organization: z.string().trim().max(160).default(''),
-  roleTitle: z.string().trim().max(160).default(''),
-  email: z.union([z.string().trim().email('E-mail invalide.').max(200), z.literal('')]).nullish().transform((v) => (v ? v : null)),
-  phone: nullableText(40),
-  address: z.string().trim().max(300).default(''),
-  notes: z.string().trim().max(2000).default(''),
-});
-export const contactUpdateSchema = contactSchema.partial();
 
 export const budgetItemSchema = z.object({
   category: z.string().trim().min(1, 'Catégorie requise.').max(80),
@@ -245,7 +228,7 @@ export const budgetItemSchema = z.object({
   plannedCents: z.number().int().min(0, 'Montant invalide.').max(1_000_000_000),
   notes: z.string().trim().max(1000).default(''),
 });
-export const budgetItemUpdateSchema = budgetItemSchema.partial();
+export const budgetItemUpdateSchema = patchOf(budgetItemSchema.shape);
 
 export const financeEntryFields = {
   kind: z.enum(['expense', 'income']),
@@ -262,7 +245,7 @@ export const financeEntryFields = {
   notes: z.string().trim().max(2000).default(''),
 };
 export const financeEntryCreateSchema = z.object(financeEntryFields);
-export const financeEntryUpdateSchema = z.object(financeEntryFields).partial();
+export const financeEntryUpdateSchema = patchOf(financeEntryFields);
 
 export const conversationSchema = z.object({
   userIds: idList.min(1, 'Sélectionnez au moins un membre.'),
@@ -281,10 +264,75 @@ export const attachmentQuerySchema = z.object({
 export const libraryMetaSchema = z.object({
   title: z.string().trim().min(2, 'Titre trop court.').max(160),
   description: z.string().trim().max(1000).default(''),
-  category: z.enum(['contract', 'authorization', 'plan', 'invoice', 'charter', 'other']).default('other'),
+  category: z.enum(['contract', 'authorization', 'plan', 'invoice', 'visual', 'charter', 'other']).default('other'),
 });
 
-export const libraryUpdateSchema = libraryMetaSchema.partial();
+export const libraryUpdateSchema = patchOf(libraryMetaSchema.shape);
+
+const optionalEmail = z.union([z.string().trim().email('E-mail invalide.').max(200), z.literal('')]).nullish().transform((v) => (v ? v : null));
+const dateOrNull = dateOnly.nullish().or(z.literal('').transform(() => null));
+const dateTimeOrNull = isoDateTime.nullish().or(z.literal('').transform(() => null));
+
+export const ficheSchema = z.object({
+  name: z.string().trim().min(2, 'Nom trop court.').max(160),
+  kind: z.enum(['person', 'organisation']).default('person'),
+  categories: z.array(z.enum(values(FICHE_CATEGORIES))).min(1, 'Choisissez au moins une catégorie.'),
+  organisation: z.string().trim().max(160).default(''),
+  roleTitle: z.string().trim().max(160).default(''),
+  email: optionalEmail,
+  phone: nullableText(40),
+  website: nullableText(300),
+  instagram: nullableText(120),
+  soundcloud: nullableText(300),
+  links: z.string().trim().max(2000).default(''),
+  address: z.string().trim().max(300).default(''),
+  capacity: z.number().int().min(0).max(1_000_000).nullish(),
+  notes: z.string().trim().max(5000).default(''),
+});
+
+export const exchangeSchema = z.object({
+  happenedOn: dateOnly,
+  channel: z.enum(values(EXCHANGE_CHANNELS)).default('autre'),
+  summary: z.string().trim().min(2, 'Résumé trop court.').max(2000),
+});
+
+export const eventFicheSchema = z.object({
+  ficheId: z.number().int().positive(),
+  role: z.enum(values(LINK_ROLES)),
+  status: z.enum(values(LINK_STATUSES)).default('envisage'),
+  feeCents: z.number().int().min(0).max(1_000_000_000).nullish(),
+  setStart: dateTimeOrNull,
+  setEnd: dateTimeOrNull,
+  notes: z.string().trim().max(1000).default(''),
+});
+
+export const publicationSchema = z.object({
+  eventId: z.number().int().positive().nullish(),
+  title: z.string().trim().min(2, 'Titre trop court.').max(160),
+  network: z.enum(values(SOCIAL_NETWORKS)).default('instagram'),
+  publishOn: dateOrNull,
+  status: z.enum(values(PUBLICATION_STATUSES)).default('a_preparer'),
+  ownerId: z.number().int().positive().nullish(),
+  link: nullableText(300),
+  notes: z.string().trim().max(2000).default(''),
+});
+
+export const ideaSchema = z.object({
+  title: z.string().trim().min(3, 'Titre trop court.').max(160),
+  description: z.string().trim().max(5000).default(''),
+  category: z.enum(values(IDEA_CATEGORIES)).default('soiree'),
+  status: z.enum(values(IDEA_STATUSES)).default('proposee'),
+});
+
+export const ideaConvertSchema = z.object({ startAt: isoDateTime, endAt: isoDateTime });
+
+export const meetingSchema = z.object({
+  title: z.string().trim().min(2, 'Titre trop court.').max(160),
+  startAt: isoDateTime,
+  location: z.string().trim().max(200).default(''),
+  notes: z.string().trim().max(2000).default(''),
+  eventId: z.number().int().positive().nullish(),
+});
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type EventCreateInput = z.infer<typeof eventCreateSchema>;

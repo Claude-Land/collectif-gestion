@@ -61,7 +61,7 @@ function serializeEventRow(row: Record<string, any>) {
     name: row.name,
     description: row.description,
     location: row.location,
-    venueId: row.venue_id ?? null,
+    venueId: row.place_id ?? null,
     venueName: row.venue_name ?? null,
     startAt: row.start_at,
     endAt: row.end_at,
@@ -90,7 +90,7 @@ function eventBaseQuery(whereSql: string) {
     (SELECT COUNT(*) FROM event_team et WHERE et.event_id = e.id) AS team_count
     FROM events e
     LEFT JOIN users u ON u.id = e.manager_id
-    LEFT JOIN venues v ON v.id = e.venue_id
+    LEFT JOIN fiches v ON v.id = e.place_id
     ${whereSql}`;
 }
 
@@ -120,7 +120,7 @@ function assertActiveUser(userId: number, label: string): { id: number; first_na
 
 function assertVenue(venueId: number | null | undefined): void {
   if (venueId == null) return;
-  const venue = getDb().prepare('SELECT id FROM venues WHERE id = ?').get(venueId);
+  const venue = getDb().prepare('SELECT id FROM fiches WHERE id = ?').get(venueId);
   if (!venue) throw badRequest('Lieu sélectionné introuvable.');
 }
 
@@ -242,7 +242,7 @@ eventsRouter.post(
       const now = nowIso();
       const result = db
         .prepare(
-          `INSERT INTO events (name, description, location, venue_id, start_at, end_at, status, manager_id, created_by, created_at, updated_at)
+          `INSERT INTO events (name, description, location, place_id, start_at, end_at, status, manager_id, created_by, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
@@ -352,8 +352,8 @@ eventsRouter.patch(
         set('location', data.location);
         parts.push('lieu');
       }
-      if (data.venueId !== undefined && (data.venueId ?? null) !== existing.venue_id) {
-        set('venue_id', data.venueId ?? null);
+      if (data.venueId !== undefined && (data.venueId ?? null) !== existing.place_id) {
+        set('place_id', data.venueId ?? null);
         parts.push('lieu associé');
       }
       if (data.startAt !== undefined && nextStart !== existing.start_at) {

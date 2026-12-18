@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, formatMonth, sameDay, startOfDay } from '../lib/format';
@@ -66,11 +66,14 @@ export function CalendarMonth({
   onMonthChange,
   items,
   compact = false,
+  toolbar,
 }: {
   month: Date;
   onMonthChange: (next: Date) => void;
   items: CalendarItem[];
   compact?: boolean;
+  /** Filtres affichés sous le mois (puces). */
+  toolbar?: ReactNode;
 }) {
   const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
   const gridStart = mondayOfWeek(firstOfMonth);
@@ -80,26 +83,48 @@ export function CalendarMonth({
   const days: Date[] = [];
   for (let i = 0; i < 42; i += 1) days.push(addDays(gridStart, i));
 
+  const renderItem = (item: CalendarItem, index: number) => {
+    const classes = `calendar-item calendar-item-${item.kind} ${item.muted ? 'calendar-item-muted' : ''} ${item.onClick ? 'calendar-item-button' : ''}`;
+    const style = item.color ? ({ '--item-color': item.color } as CSSProperties) : undefined;
+    const content = (
+      <>
+        <span className="calendar-item-dot" style={item.color ? { background: item.color } : undefined} />
+        <span className="calendar-item-label">{item.title}</span>
+      </>
+    );
+    if (item.href) {
+      return (
+        <Link key={`${item.id}-${index}`} to={item.href} className={classes} style={style} title={item.title}>
+          {content}
+        </Link>
+      );
+    }
+    return (
+      <button key={`${item.id}-${index}`} type="button" className={classes} style={style} title={item.title} onClick={item.onClick}>
+        {content}
+      </button>
+    );
+  };
+
   const goMonth = (delta: number) => onMonthChange(new Date(month.getFullYear(), month.getMonth() + delta, 1));
 
   return (
     <div className={`calendar ${compact ? 'calendar-compact' : ''}`}>
       <div className="calendar-head">
-        <div className="calendar-title">
-          <h2>{formatMonth(month)}</h2>
-        </div>
+        <h2 className="calendar-month">{formatMonth(month)}</h2>
         <div className="calendar-nav">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onMonthChange(new Date())}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMonthChange(new Date())}>
             Aujourd’hui
           </button>
-          <button type="button" className="icon-btn calendar-arrow" onClick={() => goMonth(-1)} aria-label="Mois précédent">
-            <ChevronLeft size={18} />
+          <button type="button" className="icon-btn" onClick={() => goMonth(-1)} aria-label="Mois précédent">
+            <ChevronLeft size={20} />
           </button>
-          <button type="button" className="icon-btn calendar-arrow" onClick={() => goMonth(1)} aria-label="Mois suivant">
-            <ChevronRight size={18} />
+          <button type="button" className="icon-btn" onClick={() => goMonth(1)} aria-label="Mois suivant">
+            <ChevronRight size={20} />
           </button>
         </div>
       </div>
+      {toolbar}
       <div className="calendar-scroll">
         <div className="calendar-weekdays">
           {WEEKDAYS.map((day) => (
@@ -120,37 +145,8 @@ export function CalendarMonth({
                   <span>{day.getDate()}</span>
                   {isToday && <em>Aujourd’hui</em>}
                 </div>
-                <div className="calendar-items">
-                  {list.map((item, index) => {
-                    const classes = `calendar-item calendar-item-${item.kind} ${item.muted ? 'calendar-item-muted' : ''} ${item.onClick ? 'calendar-item-button' : ''}`;
-                    const style = item.color ? ({ '--item-color': item.color } as CSSProperties) : undefined;
-                    const content = (
-                      <>
-                        <span className="calendar-item-dot" style={item.color ? { background: item.color } : undefined} />
-                        <span className="calendar-item-label">{item.title}</span>
-                      </>
-                    );
-                    if (item.href) {
-                      return (
-                        <Link key={`${item.id}-${index}`} to={item.href} className={classes} style={style} title={item.title}>
-                          {content}
-                        </Link>
-                      );
-                    }
-                    return (
-                      <button
-                        key={`${item.id}-${index}`}
-                        type="button"
-                        className={classes}
-                        style={style}
-                        title={item.title}
-                        onClick={item.onClick}
-                      >
-                        {content}
-                      </button>
-                    );
-                  })}
-                </div>
+                <div className="calendar-items">{list.slice(0, 3).map((item, index) => renderItem(item, index))}
+                  {list.length > 3 && <span className="calendar-more">+{list.length - 3}</span>}</div>
               </div>
             );
           })}

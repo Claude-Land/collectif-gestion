@@ -111,20 +111,20 @@
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  background: #e8eeeb;
-  color: #4b5a54;
+  background: var(--surface-3);
+  color: var(--text-soft);
 }
 
-.res-tile-sound { background: #e0f2fe; color: #0369a1; }
-.res-tile-lighting { background: #fef3c7; color: #b45309; }
-.res-tile-furniture { background: #ede9fe; color: #6d28d9; }
-.res-tile-computer { background: #dbeafe; color: #1d4ed8; }
-.res-tile-vehicle { background: #dcfce7; color: #15803d; }
-.res-tile-staging { background: #ffe4e6; color: #be123c; }
-.res-tile-other { background: #e9eef2; color: #475569; }
-.res-tile-venue { background: #e0f2fe; color: #0369a1; }
-.res-tile-provider { background: #fef3c7; color: #a55a07; }
-.res-tile-contact { background: #ede9fe; color: #6d28d9; }
+.res-tile-sound { background: var(--info-soft); color: var(--info); }
+.res-tile-lighting { background: var(--warning-soft); color: var(--warning); }
+.res-tile-furniture { background: var(--purple-soft); color: var(--purple); }
+.res-tile-computer { background: var(--info-soft); color: var(--info); }
+.res-tile-vehicle { background: var(--success-soft); color: var(--success); }
+.res-tile-staging { background: var(--danger-soft); color: var(--danger); }
+.res-tile-other { background: var(--surface-3); color: var(--text-soft); }
+.res-tile-venue { background: var(--info-soft); color: var(--info); }
+.res-tile-provider { background: var(--warning-soft); color: var(--warning); }
+.res-tile-contact { background: var(--purple-soft); color: var(--purple); }
 .res-tile-doc { background: var(--primary-soft); color: var(--primary); }
 
 .res-qty {
@@ -331,20 +331,20 @@
 
 .res-avail-ok {
   background: var(--success-soft);
-  border-color: #b9e2c8;
-  color: #14572f;
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  color: var(--success);
 }
 
 .res-avail-warn {
   background: var(--warning-soft);
-  border-color: #f0d59c;
-  color: #7a4505;
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  color: var(--warning);
 }
 
 .res-avail-danger {
   background: var(--danger-soft);
-  border-color: #f2c2bc;
-  color: #8a281d;
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
 }
 
 .res-avail-detail {

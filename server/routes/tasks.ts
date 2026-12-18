@@ -94,6 +94,7 @@ function serializeTask(row: Record<string, any>, assignees: { id: number; firstN
     statusIsDone: !!row.status_is_done,
     statusPosition: row.status_position,
     priority: row.priority,
+    domain: row.domain,
     dueDate: row.due_date ?? null,
     startDate: row.start_date ?? null,
     completedAt: row.completed_at ?? null,
@@ -259,6 +260,7 @@ const taskListQuerySchema = z.object({
   eventId: z.coerce.number().int().positive().optional(),
   assigneeId: z.coerce.number().int().positive().optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
+  domain: z.string().max(30).optional(),
   statusId: z.coerce.number().int().positive().optional(),
   search: z.string().max(160).optional(),
   mine: z.enum(['0', '1']).optional(),
@@ -284,6 +286,10 @@ tasksRouter.get('/', requirePerm('tasks.view'), (req, res) => {
   if (query.mine === '1') {
     where.push('EXISTS (SELECT 1 FROM task_assignees ta3 WHERE ta3.task_id = t.id AND ta3.user_id = ?)');
     params.push(user.id);
+  }
+  if (query.domain) {
+    where.push('t.domain = ?');
+    params.push(query.domain);
   }
   if (query.priority) {
     where.push('t.priority = ?');
@@ -364,8 +370,8 @@ tasksRouter.post(
       const now = nowIso();
       const result = db
         .prepare(
-          `INSERT INTO tasks (title, description, event_id, phase_id, status_id, priority, due_date, start_date, created_by, created_at, updated_at, completed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO tasks (title, description, event_id, phase_id, status_id, priority, due_date, start_date, created_by, created_at, updated_at, completed_at, domain)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           data.title,
@@ -380,6 +386,7 @@ tasksRouter.post(
           now,
           now,
           status.is_done ? now : null,
+          data.domain ?? 'general',
         );
       const taskId = Number(result.lastInsertRowid);
       const insertAssignee = db.prepare('INSERT INTO task_assignees (task_id, user_id, assigned_at) VALUES (?, ?, ?)');
@@ -509,6 +516,7 @@ tasksRouter.patch(
         set('status_id', nextStatus.id);
         parts.push(`statut (${nextStatus.name})`);
       }
+      if (data.domain !== undefined && data.domain !== existing.domain) set('domain', data.domain);
       if (data.priority !== undefined && data.priority !== existing.priority) {
         set('priority', data.priority);
         parts.push('priorité');

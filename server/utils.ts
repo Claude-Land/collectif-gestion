@@ -42,7 +42,7 @@ export function validate<T extends ZodTypeAny>(schema: T, data: unknown): z.infe
   if (!result.success) {
     const flat = result.error.flatten();
     const fieldErrors: Record<string, string[]> = {};
-    for (const [key, messages] of Object.entries(flat.fieldErrors)) {
+    for (const [key, messages] of Object.entries(flat.fieldErrors as Record<string, string[] | undefined>)) {
       if (messages && messages.length) fieldErrors[key] = messages as string[];
     }
     if (!Object.keys(fieldErrors).length && flat.formErrors.length) {

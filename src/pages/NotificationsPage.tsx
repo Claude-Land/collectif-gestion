@@ -16,7 +16,6 @@ import { apiGet, apiPost, errorMessage } from '../lib/api';
 import { formatDateTime, relativeTime } from '../lib/format';
 import { useToast } from '../context/ToastContext';
 import { Button, EmptyState, ErrorState, LoadingBlock, PageHeader, Tabs } from '../components/ui';
-import '../styles-comms.css';
 
 type NotificationItem = {
   id: number;
@@ -144,7 +143,6 @@ export default function NotificationsPage() {
     <div className="page comms-page">
       <PageHeader
         title="Notifications"
-        subtitle="Retrouvez ici les attributions, mentions, commentaires et annonces qui vous concernent."
         actions={
           <Button
             variant="secondary"
@@ -184,7 +182,6 @@ export default function NotificationsPage() {
               <EmptyState
                 icon={<CheckCheck size={22} />}
                 title="Vous êtes à jour"
-                description="Aucune notification non lue. Les nouvelles activités apparaîtront ici."
                 action={
                   notifications.length > 0 ? (
                     <Button variant="secondary" size="sm" icon={<MailOpen size={14} />} onClick={() => setFilter('all')}>
@@ -197,7 +194,6 @@ export default function NotificationsPage() {
               <EmptyState
                 icon={<Bell size={22} />}
                 title="Aucune notification"
-                description="Vous serez prévenu ici lorsqu’une tâche vous est attribuée, qu’on vous mentionne ou qu’une annonce est publiée."
               />
             )}
           </div>

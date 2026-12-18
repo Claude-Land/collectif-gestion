@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import type { NextFunction, Request, Response } from 'express';
+import { ALL_PERMISSIONS } from '../shared/permissions';
 import { getConfig } from './config';
 import { getDb } from './db';
 import { AppError, forbidden, nowIso, unauthorized } from './utils';
@@ -20,7 +21,9 @@ export type AuthUser = {
   status: string;
   createdAt: string;
   lastLoginAt: string | null;
-  roles: { id: number; name: string; systemKey: string | null }[];
+  title: string;
+  mustChangePassword: boolean;
+  responsibilities: { label: string; isSupport: boolean }[];
   permissions: string[];
 };
 
@@ -86,7 +89,7 @@ export function loadAuthUser(userId: number): AuthUser | null {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT id, email, first_name, last_name, phone, bio, status, created_at, last_login_at
+      `SELECT id, email, first_name, last_name, phone, bio, status, created_at, last_login_at, title, must_change_password
        FROM users WHERE id = ?`,
     )
     .get(userId) as
@@ -100,21 +103,14 @@ export function loadAuthUser(userId: number): AuthUser | null {
         status: string;
         created_at: string;
         last_login_at: string | null;
+        title: string;
+        must_change_password: number;
       }
     | undefined;
   if (!row) return null;
-  const roles = db
-    .prepare(
-      `SELECT r.id, r.name, r.system_key FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ? ORDER BY r.name`,
-    )
-    .all(userId) as { id: number; name: string; system_key: string | null }[];
-  const permissions = db
-    .prepare(
-      `SELECT DISTINCT rp.permission_key FROM role_permissions rp
-       JOIN user_roles ur ON ur.role_id = rp.role_id
-       WHERE ur.user_id = ? ORDER BY rp.permission_key`,
-    )
-    .all(userId) as { permission_key: string }[];
+  const responsibilities = db
+    .prepare('SELECT label, is_support AS isSupport FROM responsibilities WHERE user_id = ? ORDER BY is_support, position')
+    .all(userId) as { label: string; isSupport: number }[];
   return {
     id: row.id,
     email: row.email,
@@ -125,8 +121,12 @@ export function loadAuthUser(userId: number): AuthUser | null {
     status: row.status,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at,
-    roles: roles.map((r) => ({ id: r.id, name: r.name, systemKey: r.system_key })),
-    permissions: permissions.map((p) => p.permission_key),
+    title: row.title,
+    mustChangePassword: !!row.must_change_password,
+    responsibilities: responsibilities.map((r) => ({ label: r.label, isSupport: !!r.isSupport })),
+    // Choix du collectif : chaque membre actif a tous les droits. Le personnel (mot de passe,
+    // e-mail, messages, notifications) est protégé par les routes elles-mêmes.
+    permissions: [...ALL_PERMISSIONS],
   };
 }
 

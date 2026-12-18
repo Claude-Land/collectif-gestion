@@ -1,0 +1,25 @@
+/* Composants ajoutés pour NOCTRA : ils reprennent les variables du thème existant. */
+.nc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; align-items: start; }
+.nc-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
+.nc-off { opacity: 0.55; }
+.nc-title { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.nc-title:hover { color: var(--primary); text-decoration: underline; }
+.nc-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.nc-links a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.nc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nc-head h3, .nc-card h3 { margin: 0; }
+.nc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--border); }
+.nc-row .grow { min-width: 160px; }
+.nc-time { min-width: 96px; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+.nc-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nc-comments { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.nc-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.nc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nc-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-soft); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.nc-chip small { margin-left: 6px; color: var(--muted); }
+.nc-chip-on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.nc-checks { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.nc-checks legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.nc-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+@media (min-width: 800px) { .tabs { flex-wrap: wrap; row-gap: 0; } }

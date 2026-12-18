@@ -1,0 +1,146 @@
+{
+  "members": [
+    {
+      "firstName": "Julien",
+      "lastName": "",
+      "email": "",
+      "title": "Supervision",
+      "responsibilities": [
+        {
+          "label": "Touche à tout",
+          "isSupport": false
+        }
+      ]
+    },
+    {
+      "firstName": "Jade",
+      "lastName": "",
+      "email": "",
+      "title": "Supervision",
+      "responsibilities": [
+        {
+          "label": "Touche à tout",
+          "isSupport": false
+        }
+      ]
+    },
+    {
+      "firstName": "Jelko",
+      "lastName": "",
+      "email": "",
+      "title": "Photo & vidéo",
+      "responsibilities": [
+        {
+          "label": "Photo",
+          "isSupport": false
+        },
+        {
+          "label": "Vidéo",
+          "isSupport": false
+        }
+      ]
+    },
+    {
+      "firstName": "Marine",
+      "lastName": "",
+      "email": "",
+      "title": "Réseaux & com",
+      "responsibilities": [
+        {
+          "label": "Réseaux",
+          "isSupport": false
+        },
+        {
+          "label": "Com",
+          "isSupport": false
+        },
+        {
+          "label": "Photo / vidéo",
+          "isSupport": true
+        }
+      ]
+    },
+    {
+      "firstName": "Hugo",
+      "lastName": "",
+      "email": "",
+      "title": "Merch",
+      "responsibilities": [
+        {
+          "label": "Merch",
+          "isSupport": false
+        },
+        {
+          "label": "Recherche d’artistes",
+          "isSupport": true
+        }
+      ]
+    },
+    {
+      "firstName": "Thibaut",
+      "lastName": "",
+      "email": "",
+      "title": "Merch & booking",
+      "responsibilities": [
+        {
+          "label": "Merch",
+          "isSupport": false
+        },
+        {
+          "label": "Booking",
+          "isSupport": false
+        }
+      ]
+    },
+    {
+      "firstName": "Soso",
+      "lastName": "",
+      "email": "",
+      "title": "Booking DJ",
+      "responsibilities": [
+        {
+          "label": "Booking",
+          "isSupport": false
+        },
+        {
+          "label": "Recherche DJ",
+          "isSupport": false
+        }
+      ]
+    },
+    {
+      "firstName": "Abdi",
+      "lastName": "",
+      "email": "",
+      "title": "Logistique & lieux",
+      "responsibilities": [
+        {
+          "label": "Logistique",
+          "isSupport": false
+        },
+        {
+          "label": "Lieux",
+          "isSupport": false
+        },
+        {
+          "label": "Photo",
+          "isSupport": true
+        }
+      ]
+    },
+    {
+      "firstName": "Esteban",
+      "lastName": "",
+      "email": "",
+      "title": "",
+      "responsibilities": []
+    },
+    {
+      "firstName": "Léo",
+      "lastName": "",
+      "email": "",
+      "title": "",
+      "responsibilities": []
+    }
+  ]
+}

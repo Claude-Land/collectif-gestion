@@ -1,11 +1,11 @@
-const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-const dateShortFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
-const dateTimeFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const dateTimeShortFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const timeFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const weekdayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const monthFmt = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
-const moneyFmt = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const dateFmt = new Intl.DateTimeFormat('fr-CH', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateShortFmt = new Intl.DateTimeFormat('fr-CH', { day: 'numeric', month: 'short' });
+const dateTimeFmt = new Intl.DateTimeFormat('fr-CH', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dateTimeShortFmt = new Intl.DateTimeFormat('fr-CH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const timeFmt = new Intl.DateTimeFormat('fr-CH', { hour: '2-digit', minute: '2-digit' });
+const weekdayFmt = new Intl.DateTimeFormat('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const monthFmt = new Intl.DateTimeFormat('fr-CH', { month: 'long', year: 'numeric' });
+const moneyFmt = new Intl.NumberFormat('fr-CH', { style: 'currency', currency: 'CHF' });
 
 export function formatDate(iso: string | null | undefined, fallback = '—'): string {
   if (!iso) return fallback;
@@ -190,11 +190,6 @@ export function truncate(text: string, max = 120): string {
 export function percent(value: number, total: number): number {
   if (!total) return 0;
   return Math.max(0, Math.min(100, Math.round((value / total) * 100)));
-}
-
-export function roleSummary(roles: { name: string }[]): string {
-  if (!roles?.length) return 'Sans rôle';
-  return roles.map((r) => r.name).join(' · ');
 }
 
 export function toDateInputValue(date: Date): string {

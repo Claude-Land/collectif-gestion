@@ -13,7 +13,6 @@ export default function TasksPage() {
     <>
       <PageHeader
         title="Tâches"
-        subtitle="Organisez le travail du collectif : priorités, échéances, sous-tâches, dépendances et suivi en liste, Kanban ou calendrier."
         actions={
           can('tasks.manage_statuses') ? (
             <Button variant="secondary" icon={<Settings2 size={16} />} onClick={() => setStatusManagerOpen(true)}>

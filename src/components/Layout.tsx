@@ -6,14 +6,12 @@ import {
   Boxes,
   CalendarDays,
   CalendarRange,
+  Contact,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   Megaphone,
   Menu,
-  MessageSquare,
-  ScrollText,
-  Settings,
-  Sparkles,
   SquareCheckBig,
   Users,
   Wallet,
@@ -21,75 +19,39 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiGet } from '../lib/api';
-import { formatLongDate, roleSummary } from '../lib/format';
 import { Avatar } from './ui';
+import markUrl from '../assets/logo-mark-200.webp';
+import wordmarkUrl from '../assets/wordmark.webp';
 
 type NavItem = {
   to: string;
   label: string;
   icon: LucideIcon;
-  permission?: string;
-  anyPermissions?: string[];
-  badge?: 'messages' | 'notifications';
+  badge?: 'messages';
   end?: boolean;
 };
 
-type NavGroup = { label: string; items: NavItem[] };
+const HOME: NavItem = { to: '/', label: 'Accueil', icon: LayoutDashboard, end: true };
+const EVENTS: NavItem = { to: '/evenements', label: 'Événements', icon: CalendarRange };
+const TASKS: NavItem = { to: '/taches', label: 'Tâches', icon: SquareCheckBig };
+const CALENDAR: NavItem = { to: '/calendrier', label: 'Calendrier', icon: CalendarDays };
 
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'Pilotage',
-    items: [
-      { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, permission: 'dashboard.view', end: true },
-      { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, permission: 'events.view' },
-    ],
-  },
-  {
-    label: 'Organisation',
-    items: [
-      { to: '/evenements', label: 'Événements', icon: CalendarRange, permission: 'events.view' },
-      { to: '/taches', label: 'Tâches', icon: SquareCheckBig, permission: 'tasks.view' },
-      { to: '/finances', label: 'Finances', icon: Wallet, permission: 'finance.view' },
-    ],
-  },
-  {
-    label: 'Ressources',
-    items: [
-      { to: '/ressources', label: 'Ressources', icon: Boxes, permission: 'resources.view' },
-      { to: '/membres', label: 'Membres & rôles', icon: Users, anyPermissions: ['members.view', 'roles.view'] },
-    ],
-  },
-  {
-    label: 'Communication',
-    items: [
-      { to: '/messagerie', label: 'Messagerie', icon: MessageSquare, permission: 'messages.use', badge: 'messages' },
-      { to: '/annonces', label: 'Annonces', icon: Megaphone, permission: 'announcements.view' },
-      { to: '/notifications', label: 'Notifications', icon: Bell, badge: 'notifications' },
-    ],
-  },
-  {
-    label: 'Administration',
-    items: [
-      { to: '/journal', label: 'Journal d’activité', icon: ScrollText, permission: 'audit.view' },
-      { to: '/parametres', label: 'Paramètres', icon: Settings, permission: 'settings.manage' },
-    ],
-  },
+/** Trois blocs : le travail, la base du collectif, les échanges. */
+const NAV: NavItem[][] = [
+  [HOME, EVENTS, TASKS, CALENDAR, { to: '/idees', label: 'Idées', icon: Lightbulb }],
+  [
+    { to: '/reseau', label: 'Réseau', icon: Contact },
+    { to: '/membres', label: 'Équipe', icon: Users },
+    { to: '/finances', label: 'Finances', icon: Wallet },
+    { to: '/ressources', label: 'Documents', icon: Boxes },
+  ],
+  [{ to: '/annonces', label: 'Annonces', icon: Megaphone }],
 ];
 
-function titleForPath(pathname: string): string {
-  if (pathname === '/') return 'Tableau de bord';
-  if (pathname.startsWith('/evenements/')) return 'Événements';
-  if (pathname.startsWith('/profil')) return 'Profil';
-  for (const group of NAV_GROUPS) {
-    for (const item of group.items) {
-      if (item.to !== '/' && pathname.startsWith(item.to)) return item.label;
-    }
-  }
-  return 'Collectif';
-}
+const TABS: NavItem[] = [HOME, EVENTS, TASKS, CALENDAR];
 
 export function Layout() {
-  const { user, logout, can } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -104,101 +66,88 @@ export function Layout() {
   });
   const counts = summaryQuery.data ?? { unreadNotifications: 0, unreadMessages: 0 };
 
-  const visibleGroups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => {
-      if (item.permission && !can(item.permission)) return false;
-      if (item.anyPermissions && !item.anyPermissions.some((p) => can(p))) return false;
-      return true;
-    }),
-  })).filter((group) => group.items.length > 0);
-
-  const badgeValue = (item: NavItem): number => {
-    if (item.badge === 'messages') return counts.unreadMessages;
-    if (item.badge === 'notifications') return counts.unreadNotifications;
-    return 0;
-  };
+  const Bell_ = (
+    <Link to="/notifications" className="nx-bell" aria-label="Notifications">
+      <Bell size={18} />
+      {counts.unreadNotifications > 0 && <span>{counts.unreadNotifications > 99 ? '99+' : counts.unreadNotifications}</span>}
+    </Link>
+  );
+  const brand = (
+    <Link to="/" className="nx-brand" aria-label="NØCTRA, accueil">
+      <img src={markUrl} alt="" className="nx-brand-mark" />
+      <img src={wordmarkUrl} alt="NØCTRA" className="nx-brand-word" />
+    </Link>
+  );
 
   return (
     <div className="app-shell">
       {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-brand">
-          <div className="brand-mark">
-            <Sparkles size={20} />
-          </div>
-          <div className="brand-text">
-            <strong>Collectif</strong>
-            <span>Espace de gestion</span>
-          </div>
+        <div className="nx-side-head">
+          {brand}
+          {Bell_}
         </div>
         <nav className="sidebar-nav" aria-label="Navigation principale">
-          {visibleGroups.map((group) => (
-            <div className="nav-group" key={group.label}>
-              <div className="nav-label">{group.label}</div>
-              {group.items.map((item) => {
+          {NAV.map((group, gi) => (
+            <div className="nx-nav-group" key={gi}>
+              {group.map((item) => {
                 const Icon = item.icon;
-                const badge = badgeValue(item);
+                const badge = item.badge === 'messages' ? counts.unreadMessages : 0;
                 return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) => `nav-item ${isActive ? 'nav-item-active' : ''}`}
-                  >
-                    <Icon size={18} />
+                  <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? 'nav-item-active' : ''}`}>
+                    <Icon size={17} />
                     <span>{item.label}</span>
-                    {badge > 0 && (
-                      <span className={`nav-badge ${item.badge === 'notifications' ? 'nav-badge-red' : ''}`}>
-                        {badge > 99 ? '99+' : badge}
-                      </span>
-                    )}
+                    {badge > 0 && <span className="nav-badge">{badge > 99 ? '99+' : badge}</span>}
                   </NavLink>
                 );
               })}
             </div>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <div className="user-card" style={{ padding: 0 }}>
-            <Link to="/profil" className="user-card" style={{ flex: 1, padding: 6 }}>
-              <Avatar firstName={user?.firstName} lastName={user?.lastName} id={user?.id} size="sm" />
-              <div className="user-card-info">
-                <strong>
-                  {user?.firstName} {user?.lastName}
-                </strong>
-                <span>{roleSummary(user?.roles ?? [])}</span>
-              </div>
-            </Link>
-            <button type="button" className="sidebar-logout" onClick={() => void logout()} aria-label="Se déconnecter" title="Se déconnecter">
-              <LogOut size={17} />
-            </button>
-          </div>
+        <div className="nx-side-foot">
+          <Link to="/profil" className="nx-me">
+            <Avatar firstName={user?.firstName} lastName={user?.lastName} id={user?.id} size="sm" />
+            <span>
+              <strong>{user?.firstName}</strong>
+              <small>{user?.title || 'Membre'}</small>
+            </span>
+          </Link>
+          <button type="button" className="icon-btn" onClick={() => void logout()} aria-label="Se déconnecter" title="Se déconnecter">
+            <LogOut size={16} />
+          </button>
         </div>
       </aside>
 
       <div className="main-area">
-        <header className="topbar">
-          <button type="button" className="icon-btn menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu">
-            <Menu size={20} />
-          </button>
-          <span className="topbar-title">{titleForPath(location.pathname)}</span>
-          <div className="topbar-spacer" />
-          <span className="topbar-date">{formatLongDate(new Date())}</span>
-          <Link to="/notifications" className="topbar-bell" aria-label="Notifications">
-            <Bell size={19} />
-            {counts.unreadNotifications > 0 && (
-              <span className="dot">{counts.unreadNotifications > 99 ? '99+' : counts.unreadNotifications}</span>
-            )}
-          </Link>
-          <Link to="/profil" aria-label="Mon profil" style={{ display: 'inline-flex' }}>
-            <Avatar firstName={user?.firstName} lastName={user?.lastName} id={user?.id} size="sm" />
-          </Link>
+        <header className="nx-mobile-bar">
+          {brand}
+          {Bell_}
         </header>
         <main className="page">
+          {user?.mustChangePassword && (
+            <div className="info-banner" style={{ marginBottom: 14 }}>
+              Mot de passe provisoire : <Link to="/profil">choisissez le vôtre</Link>.
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
+
+      <nav className="nx-tabbar" aria-label="Navigation rapide">
+        {TABS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
+              <Icon size={20} />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+        <button type="button" onClick={() => setSidebarOpen(true)} className={sidebarOpen ? 'active' : ''}>
+          <Menu size={20} />
+          <span>Plus</span>
+        </button>
+      </nav>
     </div>
   );
 }

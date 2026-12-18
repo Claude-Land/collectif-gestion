@@ -77,11 +77,11 @@ describe('Authentification et sécurité', () => {
     expect(bad.status).toBe(401);
     const res = await login(admin, 'admin@test.local', 'AdminTest1!');
     expect(res.body.user.email).toBe('admin@test.local');
-    expect(res.body.user.permissions).toContain('roles.manage');
+    expect(res.body.user.permissions).toContain('events.view_all');
     adminId = res.body.user.id;
     const me = await as(admin).get('/api/auth/me');
     expect(me.status).toBe(200);
-    expect(me.body.user.roles[0].name).toBe('Administrateur');
+    expect(me.body.user.responsibilities).toEqual([]);
   });
 
   it('change le mot de passe et invalide les autres sessions', async () => {
@@ -102,145 +102,47 @@ describe('Authentification et sécurité', () => {
   });
 });
 
-describe('Rôles, membres et permissions personnalisables', () => {
-  it('liste les rôles par défaut et crée un rôle personnalisé', async () => {
-    const roles = await as(admin).get('/api/roles');
-    expect(roles.status).toBe(200);
-    expect(roles.body.roles.map((r: any) => r.systemKey).sort()).toEqual(['admin', 'external', 'manager', 'member']);
-    expect(roles.body.roles.find((r: any) => r.isAdmin).permissions.length).toBeGreaterThanOrEqual(26);
-    const created = await as(admin).post('/api/roles', {
-      name: 'Bénévole test',
-      description: 'Rôle temporaire de test',
-      permissions: ['dashboard.view', 'events.view', 'tasks.view'],
-    });
-    expect(created.status).toBe(201);
-    state.customRoleId = created.body.role.id;
-    expect(created.body.role.memberCount).toBe(0);
-    const updated = await as(admin).patch(`/api/roles/${state.customRoleId}`, {
-      permissions: ['dashboard.view', 'events.view', 'tasks.view', 'tasks.edit'],
-    });
-    expect(updated.status).toBe(200);
-    expect(updated.body.role.permissions).toContain('tasks.edit');
-  });
-
-  it('crée les comptes membre, externe et bénévole avec le rôle personnalisé', async () => {
-    const roles = (await as(admin).get('/api/roles')).body.roles;
-    const memberRole = roles.find((r: any) => r.systemKey === 'member');
-    const externalRole = roles.find((r: any) => r.systemKey === 'external');
+describe('Équipe : mêmes droits pour tous, personnel protégé', () => {
+  it('ajoute des membres avec leurs responsabilités', async () => {
     const r1 = await as(admin).post('/api/users', {
-      firstName: 'Thomas',
-      lastName: 'Testeur',
-      email: 'thomas@test.local',
-      password: 'Member123!',
-      roleIds: [memberRole.id],
-      phone: '0600000001',
-      bio: 'Membre de test',
+      firstName: 'Thomas', lastName: 'Testeur', email: 'thomas@test.local', password: 'Member123!', title: 'Booking DJ',
+      responsibilities: [{ label: 'Booking' }, { label: 'Photo', isSupport: true }],
     });
     expect(r1.status, JSON.stringify(r1.body)).toBe(201);
     memberId = r1.body.user.id;
-    const r2 = await as(admin).post('/api/users', {
-      firstName: 'Inès',
-      lastName: 'Externe',
-      email: 'ines@test.local',
-      password: 'Externe123!',
-      roleIds: [externalRole.id],
-    });
-    expect(r2.status).toBe(201);
-    externalId = r2.body.user.id;
-    const r3 = await as(admin).post('/api/users', {
-      firstName: 'Béa',
-      lastName: 'Bénévole',
-      email: 'benevole@test.local',
-      password: 'Benevole123!',
-      roleIds: [state.customRoleId],
-    });
-    expect(r3.status).toBe(201);
-    state.benevoleId = r3.body.user.id;
+    expect(r1.body.user.responsibilities).toEqual([{ label: 'Booking', isSupport: false }, { label: 'Photo', isSupport: true }]);
     await login(member, 'thomas@test.local', 'Member123!');
+    expect((await as(member).get('/api/auth/me')).body.user.mustChangePassword).toBe(true);
+    // Un membre peut lui aussi ajouter quelqu’un, sans nom de famille.
+    const r2 = await as(member).post('/api/users', { firstName: 'Inès', email: 'ines@test.local', password: 'Externe123!' });
+    expect(r2.status, JSON.stringify(r2.body)).toBe(201);
+    externalId = r2.body.user.id;
+    const r3 = await as(member).post('/api/users', { firstName: 'Béa', email: 'bea@test.local', password: 'Benevole123!' });
+    state.thirdId = r3.body.user.id;
     await login(external, 'ines@test.local', 'Externe123!');
-    const extMe = await as(external).get('/api/auth/me');
-    expect(extMe.body.user.permissions).not.toContain('events.view_all');
-    expect(extMe.body.user.permissions).not.toContain('resources.view');
   });
 
-  it('refuse les doublons, les mots de passe faibles et les élévations de privilèges', async () => {
-    const roles = (await as(admin).get('/api/roles')).body.roles;
-    const memberRole = roles.find((r: any) => r.systemKey === 'member');
-    const duplicate = await as(admin).post('/api/users', {
-      firstName: 'Doublon',
-      lastName: 'Test',
-      email: 'thomas@test.local',
-      password: 'Member123!',
-      roleIds: [memberRole.id],
-    });
-    expect(duplicate.status).toBe(409);
-    const weak = await as(admin).post('/api/users', {
-      firstName: 'Faible',
-      lastName: 'Test',
-      email: 'weak@test.local',
-      password: 'abc',
-      roleIds: [memberRole.id],
-    });
-    expect(weak.status).toBe(400);
-    const forbiddenCreate = await as(member).post('/api/users', {
-      firstName: 'Intrus',
-      lastName: 'Test',
-      email: 'intrus@test.local',
-      password: 'Member123!',
-      roleIds: [memberRole.id],
-    });
-    expect(forbiddenCreate.status).toBe(403);
+  it('refuse les doublons et les mots de passe faibles', async () => {
+    expect((await as(admin).post('/api/users', { firstName: 'Doublon', email: 'thomas@test.local', password: 'Member123!' })).status).toBe(409);
+    expect((await as(admin).post('/api/users', { firstName: 'Faible', email: 'weak@test.local', password: 'abc' })).status).toBe(400);
   });
 
-  it('protège le dernier administrateur actif', async () => {
-    const roles = (await as(admin).get('/api/roles')).body.roles;
-    const memberRole = roles.find((r: any) => r.systemKey === 'member');
-    const selfDemote = await as(admin).patch(`/api/users/${adminId}`, { roleIds: [memberRole.id] });
-    expect(selfDemote.status).toBe(409);
-    const selfDisable = await as(admin).patch(`/api/users/${adminId}`, { status: 'disabled' });
-    expect(selfDisable.status).toBe(400);
-    const adminRole = roles.find((r: any) => r.isAdmin);
-    const stripAdmin = await as(admin).patch(`/api/roles/${adminRole.id}`, { permissions: ['dashboard.view'] });
-    expect(stripAdmin.status).toBe(409);
-  });
-
-  it('réattribue les membres avant de supprimer un rôle personnalisé', async () => {
-    const roles = (await as(admin).get('/api/roles')).body.roles;
-    const memberRole = roles.find((r: any) => r.systemKey === 'member');
-    const noReplacement = await as(admin).delete(`/api/roles/${state.customRoleId}`);
-    expect(noReplacement.status).toBe(409);
-    const wrong = await as(admin).delete(`/api/roles/${state.customRoleId}?replacementRoleId=999999`);
-    expect(wrong.status).toBe(404);
-    const ok = await as(admin).delete(`/api/roles/${state.customRoleId}?replacementRoleId=${memberRole.id}`);
-    expect(ok.status).toBe(200);
-    const users = await as(admin).get('/api/users?search=Bénévole');
-    expect(users.body.users[0].roles[0].systemKey).toBe('member');
+  it('ne permet pas de toucher aux identifiants d’un autre membre', async () => {
+    const email = await as(member).patch(`/api/users/${externalId}`, { email: 'vole@test.local' });
+    expect(email.status).toBe(403);
+    const password = await as(member).patch(`/api/users/${externalId}`, { password: 'Pirate123!', firstName: 'Inès' });
+    expect(password.status).toBe(200);
+    expect((await as(request.agent(app)).post('/api/auth/login', { email: 'ines@test.local', password: 'Externe123!' })).status).toBe(200);
+    expect((await as(member).patch(`/api/users/${memberId}`, { status: 'disabled' })).status).toBe(400);
   });
 
   it('désactive un membre et bloque sa session', async () => {
-    const roles = (await as(admin).get('/api/roles')).body.roles;
-    const memberRole = roles.find((r: any) => r.systemKey === 'member');
     const temp = request.agent(app);
-    const created = await as(admin).post('/api/users', {
-      firstName: 'Temporaire',
-      lastName: 'Test',
-      email: 'temp@test.local',
-      password: 'Temp1234!',
-      roleIds: [memberRole.id],
-    });
+    const created = await as(member).post('/api/users', { firstName: 'Temporaire', email: 'temp@test.local', password: 'Temp1234!' });
     await login(temp, 'temp@test.local', 'Temp1234!');
-    expect((await as(temp).get('/api/auth/me')).status).toBe(200);
-    const disabled = await as(admin).patch(`/api/users/${created.body.user.id}`, { status: 'disabled' });
-    expect(disabled.status).toBe(200);
+    expect((await as(member).patch(`/api/users/${created.body.user.id}`, { status: 'disabled' })).status).toBe(200);
     expect((await as(temp).get('/api/auth/me')).status).toBe(401);
-    const relogin = await as(request.agent(app)).post('/api/auth/login', { email: 'temp@test.local', password: 'Temp1234!' });
-    expect(relogin.status).toBe(403);
-  });
-
-  it('expose le catalogue des permissions', async () => {
-    const res = await as(member).get('/api/roles/permissions');
-    expect(res.status).toBe(200);
-    expect(res.body.groups.length).toBeGreaterThan(5);
+    expect((await as(request.agent(app)).post('/api/auth/login', { email: 'temp@test.local', password: 'Temp1234!' })).status).toBe(403);
   });
 });
 
@@ -272,24 +174,13 @@ describe('Événements, équipe et phases', () => {
     expect(res.body.permissions.canEdit).toBe(true);
   });
 
-  it('applique la portée des événements au collaborateur externe', async () => {
-    const res2 = await as(admin).post('/api/events', {
-      name: 'Événement interne',
-      startAt: iso(20, 0),
-      endAt: iso(20, 3),
-      status: 'planned',
-      managerId: adminId,
-    });
+  it('montre tous les événements à tous les membres', async () => {
+    const res2 = await as(external).post('/api/events', { name: 'Événement interne', startAt: iso(20, 0), endAt: iso(20, 3), status: 'planned', managerId: adminId });
     expect(res2.status).toBe(201);
     state.privateEventId = res2.body.event.id;
-    const extList = await as(external).get('/api/events');
-    expect(extList.status).toBe(200);
-    expect(extList.body.events.some((e: any) => e.id === state.eventId)).toBe(true);
-    expect(extList.body.events.some((e: any) => e.id === state.privateEventId)).toBe(false);
-    expect((await as(external).get(`/api/events/${state.privateEventId}`)).status).toBe(404);
-    expect((await as(external).post('/api/events', { name: 'Interdit', startAt: iso(1), endAt: iso(2) })).status).toBe(403);
-    const memberList = await as(member).get('/api/events');
-    expect(memberList.body.events.length).toBeGreaterThanOrEqual(2);
+    for (const agent of [member, external]) {
+      expect((await as(agent).get(`/api/events/${state.privateEventId}`)).status).toBe(200);
+    }
   });
 
   it('modifie l’événement, gère les phases et l’équipe', async () => {
@@ -305,19 +196,16 @@ describe('Événements, équipe et phases', () => {
     expect(goodPhase.status).toBe(200);
     const delPhase = await as(member).delete(`/api/phases/${state.phaseId}`);
     expect(delPhase.status).toBe(200);
-    const addTeam = await as(member).post(`/api/events/${state.eventId}/team`, { userId: state.benevoleId, teamRole: 'Rangement' });
+    const addTeam = await as(member).post(`/api/events/${state.eventId}/team`, { userId: state.thirdId, teamRole: 'Rangement' });
     expect(addTeam.status).toBe(201);
-    const dupTeam = await as(member).post(`/api/events/${state.eventId}/team`, { userId: state.benevoleId, teamRole: 'Rangement' });
+    const dupTeam = await as(member).post(`/api/events/${state.eventId}/team`, { userId: state.thirdId, teamRole: 'Rangement' });
     expect(dupTeam.status).toBe(409);
-    const removeTeam = await as(member).delete(`/api/events/${state.eventId}/team/${state.benevoleId}`);
+    const removeTeam = await as(member).delete(`/api/events/${state.eventId}/team/${state.thirdId}`);
     expect(removeTeam.status).toBe(200);
-    const extEdit = await as(external).patch(`/api/events/${state.eventId}`, { name: 'Tentative externe' });
-    expect(extEdit.status).toBe(403);
   });
 
-  it('réserve l’archivage aux rôles autorisés', async () => {
-    expect((await as(member).post(`/api/events/${state.eventId}/archive`, { archived: true })).status).toBe(403);
-    const archive = await as(admin).post(`/api/events/${state.eventId}/archive`, { archived: true });
+  it('archive et restaure un événement', async () => {
+    const archive = await as(member).post(`/api/events/${state.eventId}/archive`, { archived: true });
     expect(archive.status).toBe(200);
     expect(archive.body.event.archivedAt).toBeTruthy();
     const excluded = await as(admin).get('/api/events');
@@ -358,28 +246,16 @@ describe('Tâches, dépendances, sous-tâches et statuts', () => {
     state.taskB = b.body.task.id;
     expect(b.body.dependencies.length).toBe(1);
     expect(b.body.task.assignees[0].id).toBe(externalId);
-    const extCreate = await as(external).post('/api/tasks', { title: 'Interdit', eventId: state.eventId });
-    expect(extCreate.status).toBe(403);
   });
 
-  it('notifie l’assignation et applique la portée du collaborateur externe', async () => {
+  it('notifie l’assignation et filtre par domaine', async () => {
     const notifs = await as(external).get('/api/notifications');
     expect(notifs.body.notifications.some((n: any) => n.type === 'task_assigned' && n.link.includes(`task=${state.taskB}`))).toBe(true);
-    const list = await as(external).get('/api/tasks');
-    expect(list.body.tasks.some((t: any) => t.id === state.taskB)).toBe(true);
-    expect(list.body.tasks.some((t: any) => t.id === state.taskA)).toBe(false);
-    expect((await as(external).get(`/api/tasks/${state.taskA}`)).status).toBe(404);
-    expect((await as(member).get(`/api/tasks/${state.taskB}`)).status).toBe(200);
-  });
-
-  it('empêche le collaborateur externe de réattribuer ou modifier les dépendances', async () => {
-    const patchAssignees = await as(external).patch(`/api/tasks/${state.taskB}`, { assigneeIds: [externalId, memberId] });
-    expect(patchAssignees.status).toBe(403);
-    const patchEvent = await as(external).patch(`/api/tasks/${state.taskB}`, { eventId: null });
-    expect(patchEvent.status).toBe(403);
-    const patchText = await as(external).patch(`/api/tasks/${state.taskB}`, { description: 'Description mise à jour par l’externe' });
-    expect(patchText.status).toBe(200);
-    expect(patchText.body.task.description).toContain('externe');
+    const patched = await as(external).patch(`/api/tasks/${state.taskB}`, { domain: 'communication', assigneeIds: [externalId, memberId] });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+    const com = await as(member).get(`/api/tasks?eventId=${state.eventId}&domain=communication`);
+    expect(com.body.tasks.map((t: any) => t.id)).toEqual([state.taskB]);
+    await as(member).patch(`/api/tasks/${state.taskB}`, { assigneeIds: [externalId] });
   });
 
   it('gère les sous-tâches et bloque la complétion tant que la dépendance n’est pas terminée', async () => {
@@ -436,8 +312,6 @@ describe('Tâches, dépendances, sous-tâches et statuts', () => {
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const blocked = created.body.statuses.find((s: any) => s.name === 'En attente client');
     expect(blocked).toBeTruthy();
-    const denyMember = await as(member).post('/api/task-statuses', { name: 'Interdit' });
-    expect(denyMember.status).toBe(403);
     const move = await as(member).patch(`/api/tasks/${state.taskC}`, { statusId: blocked.id });
     expect(move.status).toBe(200);
     const noReplacement = await as(admin).delete(`/api/task-statuses/${blocked.id}`);
@@ -452,9 +326,8 @@ describe('Tâches, dépendances, sous-tâches et statuts', () => {
     expect(reorder.status).toBe(200);
   });
 
-  it('gère la suppression des tâches selon la permission', async () => {
-    expect((await as(member).delete(`/api/tasks/${state.taskD}`)).status).toBe(403);
-    const del = await as(admin).delete(`/api/tasks/${state.taskD}`);
+  it('permet à tout membre de supprimer une tâche', async () => {
+    const del = await as(member).delete(`/api/tasks/${state.taskD}`);
     expect(del.status).toBe(200);
     expect((await as(admin).get(`/api/tasks/${state.taskD}`)).status).toBe(404);
   });
@@ -481,8 +354,8 @@ describe('Commentaires, mentions, messagerie et annonces', () => {
     state.commentId = res.body.comments[0].id;
     const notifs = await as(member).get('/api/notifications');
     expect(notifs.body.notifications.some((n: any) => n.type === 'mention' && n.body.includes('billetterie'))).toBe(true);
-    const forbiddenDelete = await as(member).delete(`/api/comments/${state.commentId}`);
-    expect(forbiddenDelete.status).toBe(403);
+    // Seul l’auteur peut réécrire son commentaire.
+    expect((await as(member).patch(`/api/comments/${state.commentId}`, { body: 'Réécrit par un autre' })).status).toBe(403);
     const edit = await as(external).patch(`/api/comments/${state.commentId}`, { body: 'Commentaire modifié sans mention.' });
     expect(edit.status).toBe(200);
     expect(edit.body.comments[0].body).toContain('modifié');
@@ -490,12 +363,8 @@ describe('Commentaires, mentions, messagerie et annonces', () => {
     expect(del.status).toBe(200);
   });
 
-  it('refuse les commentaires sur une ressource inaccessible', async () => {
-    const res = await as(external).post('/api/comments', {
-      entityType: 'event',
-      entityId: state.privateEventId,
-      body: 'Tentative interdite',
-    });
+  it('refuse les commentaires sur un élément inexistant', async () => {
+    const res = await as(external).post('/api/comments', { entityType: 'event', entityId: 999999, body: 'Événement inexistant' });
     expect(res.status).toBe(404);
   });
 
@@ -540,9 +409,8 @@ describe('Commentaires, mentions, messagerie et annonces', () => {
     expect(summary.body).toHaveProperty('unreadMessages');
   });
 
-  it('publie des annonces réservées aux rôles autorisés et notifie les membres', async () => {
-    expect((await as(member).post('/api/announcements', { title: 'Interdit', body: 'Message interdit' })).status).toBe(403);
-    const created = await as(admin).post('/api/announcements', {
+  it('publie des annonces et notifie les membres', async () => {
+    const created = await as(member).post('/api/announcements', {
       title: 'Annonce de test',
       body: 'Une information importante pour toute l’équipe.',
       pinned: true,
@@ -552,7 +420,7 @@ describe('Commentaires, mentions, messagerie et annonces', () => {
     const list = await as(external).get('/api/announcements');
     expect(list.status).toBe(200);
     expect(list.body.announcements.some((a: any) => a.id === state.announcementId)).toBe(true);
-    expect(list.body.canManage).toBe(false);
+    expect(list.body.canManage).toBe(true);
     const notifs = await as(external).get('/api/notifications');
     expect(notifs.body.notifications.some((n: any) => n.type === 'announcement' && n.title.includes('Annonce de test'))).toBe(true);
   });
@@ -605,8 +473,6 @@ describe('Ressources, réservations et documents', () => {
     expect(availability.body.available).toBe(0);
     const shrink = await as(admin).patch(`/api/resources/${state.resourceId}`, { quantityTotal: 2 });
     expect(shrink.status).toBe(409);
-    expect((await as(external).get('/api/resources')).status).toBe(403);
-    expect((await as(external).post('/api/reservations', { resourceId: state.resourceId, quantity: 1, startAt, endAt })).status).toBe(403);
   });
 
   it('applique le cycle sortie, retour et annulation', async () => {
@@ -629,20 +495,43 @@ describe('Ressources, réservations et documents', () => {
     expect(del.status).toBe(200);
   });
 
-  it('gère les lieux, prestataires et contacts', async () => {
-    const venue = await as(admin).post('/api/venues', { name: 'Lieu de test', address: '1 rue Test', capacity: 100 });
-    expect(venue.status).toBe(201);
-    const vId = venue.body.venue.id;
-    expect((await as(member).post('/api/venues', { name: 'Interdit' })).status).toBe(403);
-    expect((await as(member).get('/api/venues')).body.venues.some((v: any) => v.id === vId)).toBe(true);
-    expect((await as(admin).patch(`/api/venues/${vId}`, { capacity: 120 })).body.venue.capacity).toBe(120);
-    expect((await as(admin).delete(`/api/venues/${vId}`)).status).toBe(200);
-    const provider = await as(admin).post('/api/providers', { name: 'Prestataire test', service: 'Son' });
-    expect(provider.status).toBe(201);
-    expect((await as(admin).get('/api/providers')).body.providers.length).toBeGreaterThanOrEqual(1);
-    const contact = await as(admin).post('/api/contacts', { name: 'Contact test', organization: 'Org' });
-    expect(contact.status).toBe(201);
-    expect((await as(admin).get('/api/contacts')).body.contacts.length).toBeGreaterThanOrEqual(1);
+  it('tient le réseau : fiche unique, échanges, événements liés', async () => {
+    const lieu = await as(member).post('/api/network', { name: 'Lieu de test', kind: 'organisation', categories: ['lieu'], capacity: 100 });
+    expect(lieu.status, JSON.stringify(lieu.body)).toBe(201);
+    const dj = await as(external).post('/api/network', { name: 'DJ de test', categories: ['artiste'], instagram: '@djtest' });
+    expect(dj.status).toBe(201);
+    const djId = dj.body.fiche.id;
+    expect((await as(member).post('/api/network', { name: 'Sans catégorie', categories: [] })).status).toBe(400);
+    const noted = await as(member).post(`/api/network/${djId}/exchanges`, { happenedOn: '2026-12-01', channel: 'appel', summary: 'Disponible en mars' });
+    expect(noted.body.exchanges.length).toBe(1);
+    const link = await as(member).post(`/api/event-fiches?eventId=${state.eventId}`, { ficheId: djId, role: 'artiste', status: 'confirme', feeCents: 30000, setStart: iso(10), setEnd: iso(10, 12) });
+    expect(link.status, JSON.stringify(link.body)).toBe(201);
+    expect(link.body.links[0].name).toBe('DJ de test');
+    expect((await as(member).post(`/api/event-fiches?eventId=${state.eventId}`, { ficheId: djId, role: 'artiste' })).status).toBe(409);
+    const place = await as(member).patch(`/api/events/${state.eventId}`, { venueId: lieu.body.fiche.id });
+    expect(place.body.event.venueName).toBe('Lieu de test');
+    expect((await as(member).get(`/api/network/${djId}`)).body.events[0].id).toBe(state.eventId);
+    expect((await as(member).delete(`/api/network/${djId}`)).status).toBe(409);
+    expect((await as(member).delete(`/api/event-fiches/${link.body.links[0].id}`)).status).toBe(200);
+    expect((await as(member).delete(`/api/network/${djId}`)).status).toBe(200);
+  });
+
+  it('gère idées, réunions et publications', async () => {
+    const created = await as(member).post('/api/ideas', { title: 'Soirée en lumière rouge' });
+    expect(created.status).toBe(201);
+    const ideaId = created.body.ideas[0].id;
+    expect((await as(external).post(`/api/ideas/${ideaId}/vote`)).body.ideas[0].voters).toEqual(['Inès']);
+    expect((await as(external).post(`/api/ideas/${ideaId}/vote`)).body.ideas[0].voters).toEqual([]);
+    expect((await as(external).post(`/api/ideas/${ideaId}/comments`, { body: 'Bonne idée' })).body.ideas[0].comments.length).toBe(1);
+    const converted = await as(member).post(`/api/ideas/${ideaId}/convert`, { startAt: iso(60), endAt: iso(60, 16) });
+    expect(converted.status, JSON.stringify(converted.body)).toBe(201);
+    expect((await as(member).get(`/api/events/${converted.body.eventId}`)).body.event.status).toBe('draft');
+    expect((await as(member).post(`/api/ideas/${ideaId}/convert`, { startAt: iso(60), endAt: iso(60, 16) })).status).toBe(409);
+    const meeting = await as(member).post('/api/meetings', { title: 'Réunion test', startAt: iso(2) });
+    expect(meeting.body.meetings.length).toBe(1);
+    const pub = await as(member).post('/api/publications', { eventId: state.eventId, title: 'Annonce line-up', publishOn: '2026-12-20' });
+    expect(pub.status, JSON.stringify(pub.body)).toBe(201);
+    expect((await as(external).get(`/api/publications?eventId=${state.eventId}`)).body.publications.length).toBe(1);
   });
 
   it('téléverse, télécharge et supprime des pièces jointes avec contrôle d’accès', async () => {
@@ -660,13 +549,6 @@ describe('Ressources, réservations et documents', () => {
     expect(download.status).toBe(200);
     expect(download.text).toContain('Contenu du document de test');
     expect((await request(app).get(`/api/files/${state.fileId}/download`)).status).toBe(401);
-    const forbidden = await external
-      .post('/api/attachments')
-      .set(H)
-      .field('entityType', 'event')
-      .field('entityId', String(state.eventId))
-      .attach('file', Buffer.from('x'), 'interdit.txt');
-    expect(forbidden.status).toBe(403);
     const del = await as(member).delete(`/api/attachments/${state.attachmentId}`);
     expect(del.status).toBe(200);
     expect((await as(external).get(`/api/files/${state.fileId}/download`)).status).toBe(404);
@@ -685,8 +567,6 @@ describe('Ressources, réservations et documents', () => {
     expect((await as(member).get('/api/library')).body.documents.some((d: any) => d.id === docId)).toBe(true);
     const dl = await as(member).get(`/api/library/${docId}/download`);
     expect(dl.status).toBe(200);
-    expect((await as(external).get('/api/library')).status).toBe(403);
-    expect((await member.post('/api/library').set(H).field('title', 'Interdit').attach('file', Buffer.from('x'), 'x.txt')).status).toBe(403);
     expect((await as(admin).delete(`/api/library/${docId}`)).status).toBe(200);
   });
 });
@@ -706,7 +586,7 @@ describe('Finances par événement', () => {
       label: 'Facture sono test',
       amountCents: 60000,
       entryDate: '2026-12-01',
-      dueDate: '2026-12-10',
+      dueDate: '2026-01-10',
       paymentStatus: 'pending',
       invoiceNumber: 'FAC-TEST-001',
       counterparty: 'Sonorama',
@@ -731,7 +611,6 @@ describe('Finances par événement', () => {
       invoiceNumber: 'FAC-TEST-001',
     });
     expect(dup.status).toBe(409);
-    expect((await as(member).post(`/api/events/${state.eventId}/entries`, { kind: 'expense', category: 'X', label: 'Interdit', amountCents: 100, entryDate: '2026-12-01' })).status).toBe(403);
   });
 
   it('calcule les totaux, la comparaison budget/réel et les factures', async () => {
@@ -745,7 +624,6 @@ describe('Finances par événement', () => {
     expect(finance.body.summary.overdueCount).toBe(1);
     expect(finance.body.invoices.length).toBe(1);
     expect(finance.body.byCategory.find((c: any) => c.category === 'Technique').expenseCents).toBe(60000);
-    expect((await as(external).get(`/api/events/${state.eventId}/finance`)).status).toBe(403);
     const pay = await as(admin).patch(`/api/entries/${state.expenseId}`, { paymentStatus: 'paid' });
     expect(pay.status).toBe(200);
     expect(pay.body.entry.paymentStatus).toBe('paid');
@@ -755,51 +633,27 @@ describe('Finances par événement', () => {
     expect(finance2.body.summary.paidExpenseCents).toBe(60000);
     const overview = await as(member).get('/api/finance/overview');
     expect(overview.body.events.some((e: any) => e.id === state.eventId && e.expenseCents === 60000)).toBe(true);
-    expect((await as(external).get('/api/finance/overview')).status).toBe(403);
   });
 });
 
 describe('Tableau de bord, profils, journal et sauvegarde', () => {
-  it('adapte le tableau de bord aux permissions et à la portée', async () => {
+  it('affiche le même tableau de bord complet à chacun', async () => {
     const ext = await as(external).get('/api/dashboard');
     expect(ext.status).toBe(200);
-    expect(ext.body.upcomingEvents.every((e: any) => e.id !== state.privateEventId)).toBe(true);
-    expect(ext.body.financeSummary).toBeNull();
-    expect(ext.body.recentActivity.every((a: any) => a.eventId !== state.privateEventId)).toBe(true);
+    expect(ext.body.financeSummary).not.toBeNull();
     const mem = await as(member).get('/api/dashboard');
-    expect(mem.body.financeSummary).not.toBeNull();
     expect(mem.body.myTasks.some((t: any) => t.id === state.taskA || t.id === state.taskC)).toBe(true);
   });
 
-  it('affiche le profil avec responsabilités et historique selon les droits', async () => {
-    const own = await as(member).get(`/api/users/${memberId}/profile`);
-    expect(own.status).toBe(200);
-    expect(own.body.isSelf).toBe(true);
-    expect(own.body.activityRestricted).toBe(false);
-    expect(own.body.activities.length).toBeGreaterThan(0);
-    expect(own.body.manage === undefined || true).toBe(true);
+  it('affiche les profils et le journal sans exposer les mots de passe', async () => {
     const other = await as(member).get(`/api/users/${externalId}/profile`);
     expect(other.status).toBe(200);
-    expect(other.body.activityRestricted).toBe(true);
-    expect(other.body.activities.length).toBe(0);
-    const adminView = await as(admin).get(`/api/users/${externalId}/profile`);
-    expect(adminView.body.activityRestricted).toBe(false);
+    expect(other.body.activityRestricted).toBe(false);
     const directory = await as(external).get('/api/users');
-    expect(directory.status).toBe(200);
     expect(directory.body.users[0].password_hash).toBeUndefined();
-    expect((await as(external).patch(`/api/users/${memberId}`, { firstName: 'Pirate' })).status).toBe(403);
-  });
-
-  it('journalise les actions et restreint le journal global', async () => {
-    expect((await as(member).get('/api/activity')).status).toBe(403);
-    const journal = await as(admin).get('/api/activity?limit=20');
+    const journal = await as(member).get('/api/activity?limit=20');
     expect(journal.status).toBe(200);
     expect(journal.body.total).toBeGreaterThan(5);
-    expect(journal.body.items[0]).toHaveProperty('summary');
-    const eventHistory = await as(external).get(`/api/activity?eventId=${state.eventId}`);
-    expect(eventHistory.status).toBe(200);
-    expect(eventHistory.body.items.every((i: any) => i.eventId === state.eventId)).toBe(true);
-    expect((await as(external).get(`/api/activity?eventId=${state.privateEventId}`)).status).toBe(403);
   });
 
   it('autorise la modification du profil et le changement de mot de passe personnel', async () => {
@@ -818,41 +672,20 @@ describe('Tableau de bord, profils, journal et sauvegarde', () => {
     expect((await as(external).get('/api/auth/me')).status).toBe(200);
   });
 
-  it('télécharge une sauvegarde complète et la restaure', async () => {
-    expect((await as(member).get('/api/admin/backup')).status).toBe(403);
-    const backup = await as(admin)
-      .get('/api/admin/backup')
-      .buffer(true)
-      .parse((res, cb) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (c) => chunks.push(Buffer.from(c)));
-        res.on('end', () => cb(null, Buffer.concat(chunks)));
-      });
-    expect(backup.status).toBe(200);
-    expect(backup.headers['content-type']).toContain('application/zip');
-    const zip = backup.body as Buffer;
-    expect(zip.length).toBeGreaterThan(1000);
+  it('ne propose aucune sauvegarde téléchargeable depuis le réseau', async () => {
+    expect((await as(admin).get('/api/admin/backup')).status).toBe(404);
+    expect((await as(admin).post('/api/admin/restore')).status).toBe(404);
+  });
+
+  it('sauvegarde et restaure depuis le serveur', async () => {
+    const { buildBackupZip, restoreBackupZip } = await import('../server/backup');
+    const zip = await buildBackupZip();
     expect(zip.subarray(0, 2).toString()).toBe('PK');
-
-    const marker = await as(admin).post('/api/announcements', {
-      title: 'Marqueur après sauvegarde',
-      body: 'Cette annonce doit disparaître après restauration.',
-    });
-    expect(marker.status).toBe(201);
-    const markerId = marker.body.announcement.id;
-
-    const restore = await admin.post('/api/admin/restore').set(H).attach('backup', zip, 'sauvegarde-test.zip');
-    expect(restore.status, JSON.stringify(restore.body)).toBe(200);
-    expect(restore.body.ok).toBe(true);
-    const announcements = await as(admin).get('/api/announcements');
-    expect(announcements.status).toBe(200);
-    expect(announcements.body.announcements.some((a: any) => a.id === markerId)).toBe(false);
-    expect(announcements.body.announcements.some((a: any) => a.id === state.announcementId)).toBe(true);
-    const invalid = await admin.post('/api/admin/restore').set(H).attach('backup', Buffer.from('pas un zip'), 'mauvais.zip');
-    expect(invalid.status).toBe(400);
-    const stats = await as(admin).get('/api/admin/stats');
-    expect(stats.status).toBe(200);
-    expect(stats.body.counts.users).toBeGreaterThanOrEqual(4);
-    expect((await as(member).get('/api/admin/stats')).status).toBe(403);
+    const marker = await as(admin).post('/api/announcements', { title: 'Marqueur après sauvegarde', body: 'Doit disparaître après restauration.' });
+    await restoreBackupZip(zip);
+    const list = (await as(admin).get('/api/announcements')).body.announcements;
+    expect(list.some((a: any) => a.id === marker.body.announcement.id)).toBe(false);
+    expect(list.some((a: any) => a.id === state.announcementId)).toBe(true);
+    await expect(restoreBackupZip(Buffer.from('pas un zip'))).rejects.toThrow();
   });
 });

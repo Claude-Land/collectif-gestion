@@ -35,8 +35,8 @@ export const financeRouter = Router();
 financeRouter.use(authMiddleware);
 
 function euros(cents: number): string {
-  const value = (cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${value} €`;
+  const value = (cents / 100).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${value} CHF`;
 }
 
 function assertEventFinanceView(user: { id: number; permissions: string[] }, eventId: number) {

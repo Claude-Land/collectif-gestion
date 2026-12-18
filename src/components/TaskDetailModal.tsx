@@ -467,7 +467,7 @@ export function TaskDetailModal({
 
           {!permissions?.canManageStructure && permissions?.canEdit && (
             <div className="info-banner">
-              <Lock size={15} /> Votre rôle vous permet de mettre à jour cette tâche, mais pas de modifier ses assignés, son
+              <Lock size={15} /> Votre compte vous permet de mettre à jour cette tâche, mais pas de modifier ses assignés, son
               événement ou ses dépendances.
             </div>
           )}
@@ -601,10 +601,6 @@ export function TaskDetailModal({
             </h3>
             {permissions?.canManageStructure ? (
               <>
-                <p className="small muted" style={{ marginTop: -4, marginBottom: 8 }}>
-                  Cochez ou décochez les membres pour réattribuer ou déléguer la tâche. Les personnes ajoutées sont notifiées
-                  après enregistrement.
-                </p>
                 <input
                   className="input input-sm"
                   style={{ maxWidth: 280, marginBottom: 8 }}
@@ -779,10 +775,6 @@ export function TaskDetailModal({
                 <GitBranch size={15} /> Dépendances
               </h3>
             </div>
-            <p className="small muted" style={{ marginTop: -4, marginBottom: 10 }}>
-              Une tâche ne peut pas être terminée tant que ses tâches prérequises ne sont pas terminées. Les dépendances
-              circulaires sont interdites.
-            </p>
             {depError && (
               <div className="form-error-banner" role="alert">
                 {depError}

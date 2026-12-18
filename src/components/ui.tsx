@@ -1,7 +1,14 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Inbox, Loader2, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Inbox, Loader2, MoreHorizontal, RefreshCw, X } from 'lucide-react';
 import { avatarTone, fullName, initialsOf } from '../lib/format';
+import platineUrl from '../assets/3d/platine-320.webp';
+import enceinteUrl from '../assets/3d/enceinte-320.webp';
+import ideeUrl from '../assets/3d/idee-320.webp';
+import eyeGold480 from '../assets/3d/oeil-or-480.webp';
+import eyeGold160 from '../assets/3d/oeil-or-160.webp';
+import eyeBlue480 from '../assets/3d/oeil-bleu-480.webp';
+import eyeBlue160 from '../assets/3d/oeil-bleu-160.webp';
 
 // ------------------------------ Boutons ------------------------------
 
@@ -25,24 +32,14 @@ export function Button({
   icon?: ReactNode;
 }) {
   return (
-    <button
-      type={type}
-      className={`btn btn-${variant} btn-${size} ${className}`}
-      disabled={disabled || loading}
-      {...rest}
-    >
+    <button type={type} className={`btn btn-${variant} btn-${size} ${className}`} disabled={disabled || loading} {...rest}>
       {loading ? <Loader2 size={16} className="spin" /> : icon}
       {children}
     </button>
   );
 }
 
-export function IconButton({
-  label,
-  children,
-  className = '',
-  ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+export function IconButton({ label, children, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button type="button" className={`icon-btn ${className}`} aria-label={label} title={label} {...rest}>
       {children}
@@ -104,8 +101,14 @@ export function Badge({ children, tone = 'neutral', dot = false }: { children: R
 
 export function BadgeWithColor({ children, color }: { children: ReactNode; color?: string | null }) {
   return (
-    <span className="badge badge-color" style={{ backgroundColor: `${color || '#64748b'}1a`, color: color || '#475569' }}>
-      <span className="badge-dot" style={{ backgroundColor: color || '#64748b' }} />
+    <span
+      className="badge badge-color"
+      style={{
+        backgroundColor: `${color || '#8b8476'}1a`,
+        color: color || '#c8bea9',
+      }}
+    >
+      <span className="badge-dot" style={{ backgroundColor: color || '#8b8476' }} />
       {children}
     </span>
   );
@@ -113,29 +116,72 @@ export function BadgeWithColor({ children, color }: { children: ReactNode; color
 
 // ------------------------------ Conteneurs ------------------------------
 
-export function Card({
-  children,
-  className = '',
-  as: Tag = 'div',
-}: {
-  children: ReactNode;
-  className?: string;
-  as?: 'div' | 'section' | 'article';
-}) {
-  return <Tag className={`card ${className}`}>{children}</Tag>;
+export function Card({ children, className = '', as: Tag = 'div', id }: { children: ReactNode; className?: string; as?: 'div' | 'section' | 'article'; id?: string }) {
+  return (
+    <Tag className={`card ${className}`} id={id}>
+      {children}
+    </Tag>
+  );
 }
 
-export function PageHeader({
-  title,
-  subtitle,
-  actions,
-  back,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  actions?: ReactNode;
-  back?: ReactNode;
-}) {
+/** Aplatit des enfants React (fragments compris) en une liste d’éléments. */
+function flattenElements(node: ReactNode): ReactElement[] {
+  const out: ReactElement[] = [];
+  Children.toArray(node).forEach((child) => {
+    if (!isValidElement(child)) return;
+    if (child.type === Fragment) out.push(...flattenElements((child.props as { children?: ReactNode }).children));
+    else out.push(child);
+  });
+  return out;
+}
+
+function isSecondaryAction(el: ReactElement): boolean {
+  const props = el.props as { variant?: string; className?: string };
+  return props.variant === 'secondary' || props.variant === 'ghost' || /btn-(secondary|ghost)/.test(props.className ?? '');
+}
+
+/** Menu « ⋯ » : sur téléphone, il regroupe les actions secondaires de l’en-tête. */
+function MoreMenu({ items }: { items: ReactElement[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div className="pa-more" ref={ref}>
+      <button
+        type="button"
+        className="icon-btn pa-more-btn"
+        aria-label="Plus d’actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <MoreHorizontal size={20} />
+      </button>
+      {open && (
+        <div className="pa-menu" role="menu" onClickCapture={() => setTimeout(() => setOpen(false), 0)}>
+          {items}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: ReactNode }) {
+  const all = flattenElements(actions);
+  const secondary = all.filter(isSecondaryAction);
+  const primary = all.filter((el) => !isSecondaryAction(el));
   return (
     <header className="page-header">
       <div className="page-header-text">
@@ -143,20 +189,18 @@ export function PageHeader({
         <h1>{title}</h1>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}
       </div>
-      {actions && <div className="page-actions">{actions}</div>}
+      {all.length > 0 && (
+        <div className="page-actions">
+          {secondary.length > 0 && <div className="pa-secondary">{secondary}</div>}
+          {secondary.length > 0 && <MoreMenu items={secondary} />}
+          {primary}
+        </div>
+      )}
     </header>
   );
 }
 
-export function SectionTitle({
-  title,
-  subtitle,
-  action,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  action?: ReactNode;
-}) {
+export function SectionTitle({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
   return (
     <div className="section-title">
       <div>
@@ -198,10 +242,17 @@ export function Tabs({
   );
 }
 
-export function ProgressBar({ value, color, thin = false }: { value: number; color?: string; thin?: boolean }) {
+export function ProgressBar({ value, color, thin = false, label = 'Avancement' }: { value: number; color?: string; thin?: boolean; label?: string }) {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   return (
-    <div className={`progress ${thin ? 'progress-thin' : ''}`} role="progressbar" aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100}>
+    <div
+      className={`progress ${thin ? 'progress-thin' : ''}`}
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
       <div className="progress-fill" style={{ width: `${clamped}%`, backgroundColor: color || undefined }} />
     </div>
   );
@@ -289,23 +340,62 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
+const ART = {
+  platine: platineUrl,
+  enceinte: enceinteUrl,
+  idee: ideeUrl,
+} as const;
+
+/**
+ * L’œil du logo NØCTRA, en 3D, avec un contenu au centre (jour, compte à rebours).
+ * Or : confirmé ou planifié. Bleu : brouillon ou à venir sans date ferme.
+ */
+export function Eye({
+  children,
+  tone = 'or',
+  size = 64,
+  label,
+  className = '',
+}: {
+  children?: ReactNode;
+  tone?: 'or' | 'bleu';
+  size?: number;
+  label?: string;
+  className?: string;
+}) {
+  const src = size > 110 ? (tone === 'or' ? eyeGold480 : eyeBlue480) : tone === 'or' ? eyeGold160 : eyeBlue160;
+  return (
+    <span className={`eye ${className}`} style={{ width: size, fontSize: size }} role={label ? 'img' : undefined} aria-label={label}>
+      <img src={src} alt="" />
+      {children !== undefined && (
+        <span className="eye-content" aria-hidden={label ? true : undefined}>
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function EmptyState({
   title,
   description,
   action,
   icon,
+  art,
   compact = false,
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
   icon?: ReactNode;
+  /** Objet 3D affiché à la place de l’icône. */
+  art?: keyof typeof ART;
   compact?: boolean;
 }) {
   return (
-    <div className={`empty-state ${compact ? 'empty-compact' : ''}`}>
-      <div className="empty-icon">{icon ?? <Inbox size={22} />}</div>
-      <h3>{title}</h3>
+    <div className={`empty-state ${compact ? 'empty-compact' : ''} ${art ? 'empty-art' : ''}`}>
+      {art ? <img className="empty-art-img" src={ART[art]} alt="" /> : <div className="empty-icon">{icon ?? <Inbox size={22} />}</div>}
+      <p className="empty-title">{title}</p>
       {description && <p>{description}</p>}
       {action}
     </div>

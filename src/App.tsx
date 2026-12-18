@@ -16,13 +16,14 @@ const TasksPage = lazy(() => import('./pages/TasksPage'));
 const FinancePage = lazy(() => import('./pages/FinancePage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
-const MembersPage = lazy(() => import('./pages/MembersPage'));
+const TeamPage = lazy(() => import('./pages/TeamPage'));
+const NetworkPage = lazy(() => import('./pages/NetworkPage'));
+const IdeasPage = lazy(() => import('./pages/IdeasPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
 const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const ActivityPage = lazy(() => import('./pages/ActivityPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function FullScreenLoader() {
@@ -51,7 +52,6 @@ function AccessDenied() {
       <EmptyState
         icon={<ShieldAlert size={26} />}
         title="Accès refusé"
-        description="Votre rôle ne vous autorise pas à consulter cette page. Si vous pensez qu’il s’agit d’une erreur, rapprochez-vous d’un administrateur du collectif."
         action={
           can('dashboard.view') ? (
             <Link to="/" className="btn btn-primary btn-md">
@@ -156,14 +156,9 @@ export function App() {
                   </RequirePerm>
                 }
               />
-              <Route
-                path="membres"
-                element={
-                  <RequirePerm anyOf={['members.view', 'members.manage', 'roles.view', 'roles.manage']}>
-                    <MembersPage />
-                  </RequirePerm>
-                }
-              />
+              <Route path="membres" element={<TeamPage />} />
+              <Route path="reseau" element={<NetworkPage />} />
+              <Route path="idees" element={<IdeasPage />} />
               <Route path="profil" element={<ProfilePage />} />
               <Route path="profil/:id" element={<ProfilePage />} />
               <Route
@@ -188,14 +183,6 @@ export function App() {
                 element={
                   <RequirePerm permission="audit.view">
                     <ActivityPage />
-                  </RequirePerm>
-                }
-              />
-              <Route
-                path="parametres"
-                element={
-                  <RequirePerm permission="settings.manage">
-                    <SettingsPage />
                   </RequirePerm>
                 }
               />

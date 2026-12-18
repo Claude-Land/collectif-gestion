@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Activity,
   CalendarDays,
   CheckSquare,
@@ -37,7 +38,6 @@ import {
 } from '../components/ui';
 import { apiGet, errorMessage } from '../lib/api';
 import { formatDateTime, fullName } from '../lib/format';
-import '../styles-admin.css';
 
 type BadgeTone = 'neutral' | 'green' | 'blue' | 'amber' | 'red' | 'purple' | 'teal' | 'outline';
 
@@ -71,7 +71,9 @@ const ENTITY_TYPES = [
   { value: 'task', label: 'Tâches' },
   { value: 'comment', label: 'Commentaires' },
   { value: 'announcement', label: 'Annonces' },
-  { value: 'role', label: 'Rôles' },
+  { value: 'fiche', label: 'Réseau' },
+  { value: 'idea', label: 'Idées' },
+  { value: 'meeting', label: 'Réunions' },
   { value: 'user', label: 'Membres' },
   { value: 'reservation', label: 'Réservations' },
   { value: 'resource', label: 'Matériel' },
@@ -89,7 +91,9 @@ const ACTION_FAMILIES: { prefix: string; label: string; tone: BadgeTone; icon: L
   { prefix: 'task.', label: 'Tâche', tone: 'blue', icon: CheckSquare },
   { prefix: 'comment.', label: 'Commentaire', tone: 'purple', icon: MessageSquare },
   { prefix: 'announcement.', label: 'Annonce', tone: 'amber', icon: Megaphone },
-  { prefix: 'role.', label: 'Rôle', tone: 'purple', icon: ShieldCheck },
+  { prefix: 'fiche.', label: 'Réseau', tone: 'teal', icon: ShieldCheck },
+  { prefix: 'idea.', label: 'Idée', tone: 'purple', icon: ShieldCheck },
+  { prefix: 'meeting.', label: 'Réunion', tone: 'purple', icon: ShieldCheck },
   { prefix: 'status.', label: 'Statut', tone: 'blue', icon: Settings },
   { prefix: 'member.', label: 'Membre', tone: 'teal', icon: UserRound },
   { prefix: 'user.', label: 'Membre', tone: 'teal', icon: UserRound },
@@ -157,8 +161,12 @@ export default function ActivityPage() {
   return (
     <div className="page">
       <PageHeader
-        title="Journal d’activité"
-        subtitle="Retrouvez toutes les actions importantes réalisées dans l’espace du collectif : événements, tâches, finances, ressources, membres et administration."
+        back={
+          <Link to="/membres" className="back-link">
+            <ArrowLeft size={15} /> Équipe
+          </Link>
+        }
+        title="Journal"
         actions={
           <Button
             variant="secondary"
@@ -253,11 +261,6 @@ export default function ActivityPage() {
           <EmptyState
             icon={<Activity size={22} />}
             title="Aucune action à afficher"
-            description={
-              hasFilters
-                ? 'Aucune action ne correspond à ces critères. Essayez une autre recherche ou réinitialisez les filtres.'
-                : 'Les actions importantes du collectif seront enregistrées et affichées ici.'
-            }
             action={
               hasFilters ? (
                 <Button variant="secondary" icon={<FilterX size={15} />} onClick={resetFilters}>

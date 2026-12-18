@@ -11,7 +11,7 @@ import {
   parseId,
   validate,
 } from '../utils';
-import { announcementSchema } from '../../shared/schemas';
+import { announcementSchema, patchOf } from '../../shared/schemas';
 
 export const notificationsRouter = Router();
 notificationsRouter.use(authMiddleware);
@@ -131,10 +131,7 @@ announcementsRouter.post(
       // Seuls les membres actifs autorisés à consulter les annonces sont notifiés.
       const recipients = db
         .prepare(
-          `SELECT DISTINCT u.id FROM users u
-           JOIN user_roles ur ON ur.user_id = u.id
-           JOIN role_permissions rp ON rp.role_id = ur.role_id
-           WHERE u.status = 'active' AND u.id <> ? AND rp.permission_key = 'announcements.view'`,
+          `SELECT u.id FROM users u WHERE u.status = 'active' AND u.id <> ?`,
         )
         .all(actor.id) as { id: number }[];
       for (const r of recipients) {
@@ -161,7 +158,7 @@ announcementsRouter.patch(
     const id = parseId(req.params.id);
     const existing = getAnnouncement(id);
     if (!existing) throw notFound('Annonce introuvable.');
-    const data = validate(announcementSchema.partial(), req.body);
+    const data = validate(patchOf(announcementSchema.shape), req.body);
     const db = getDb();
     const update = db.transaction(() => {
       db.prepare('UPDATE announcements SET title = ?, body = ?, pinned = ?, updated_at = ? WHERE id = ?').run(

@@ -6,7 +6,6 @@ import { apiGet, apiPatch, apiPost, errorMessage, fieldError } from '../lib/api'
 import { formatDateTime, fromDateTimeLocal, toDateTimeLocal } from '../lib/format';
 import { useToast } from '../context/ToastContext';
 import { Button, ErrorState, Field, LoadingBlock, Modal } from './ui';
-import '../styles-resources.css';
 
 type ResourceOption = {
   id: number;
@@ -278,11 +277,6 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
       open={open}
       onClose={closeSafe}
       title={isEdit ? 'Modifier la réservation' : 'Nouvelle réservation'}
-      subtitle={
-        isEdit
-          ? `Réservation de ${reservation?.quantity} × ${reservation?.resourceName ?? 'matériel'}`
-          : 'Vérifiez la disponibilité du matériel avant de valider.'
-      }
       size="lg"
       footer={
         <>
@@ -338,7 +332,6 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
 
             <Field
               label="Événement"
-              hint={eventLocked ? 'Réservation rattachée à l’événement en cours.' : 'Laissez vide pour un usage interne au collectif.'}
             >
               <select
                 className="select"

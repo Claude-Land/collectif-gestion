@@ -385,4 +385,132 @@ CREATE INDEX idx_activity_task ON activity_logs(task_id, created_at);
 CREATE INDEX idx_activity_entity ON activity_logs(entity_type, entity_id, created_at);
 `,
   },
+  {
+    version: 2,
+    sql: `
+ALTER TABLE users ADD COLUMN title TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE responsibilities (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  is_support INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, label)
+);
+
+-- Réseau : une seule fiche par personne ou organisation.
+CREATE TABLE fiches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'person' CHECK (kind IN ('person', 'organisation')),
+  categories TEXT NOT NULL DEFAULT '[]',
+  organisation TEXT NOT NULL DEFAULT '',
+  role_title TEXT NOT NULL DEFAULT '',
+  email TEXT,
+  phone TEXT,
+  website TEXT,
+  instagram TEXT,
+  soundcloud TEXT,
+  links TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  capacity INTEGER,
+  notes TEXT NOT NULL DEFAULT '',
+  legacy TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE fiche_exchanges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  fiche_id INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  happened_on TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'autre',
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_exchanges_fiche ON fiche_exchanges(fiche_id, happened_on);
+
+-- Reprise des anciens annuaires (les tables d'origine sont conservées telles quelles).
+INSERT INTO fiches (name, kind, categories, organisation, email, phone, address, capacity, notes, legacy, created_at, updated_at)
+  SELECT name, 'organisation', '["lieu"]', '', email, phone, address, capacity,
+         TRIM(CASE WHEN COALESCE(contact_name, '') <> '' THEN 'Contact : ' || contact_name || char(10) ELSE '' END || notes),
+         'venue:' || id, created_at, updated_at FROM venues;
+INSERT INTO fiches (name, kind, categories, organisation, role_title, email, phone, address, notes, legacy, created_at, updated_at)
+  SELECT name, 'organisation', '["prestataire"]', '', service, email, phone, address,
+         TRIM(CASE WHEN COALESCE(contact_name, '') <> '' THEN 'Contact : ' || contact_name || char(10) ELSE '' END || notes),
+         'provider:' || id, created_at, updated_at FROM providers;
+INSERT INTO fiches (name, kind, categories, organisation, role_title, email, phone, address, notes, legacy, created_at, updated_at)
+  SELECT name, 'person', '["autre"]', organization, role_title, email, phone, address, notes, 'contact:' || id, created_at, updated_at FROM contacts;
+
+ALTER TABLE events ADD COLUMN place_id INTEGER REFERENCES fiches(id) ON DELETE SET NULL;
+UPDATE events SET place_id = (SELECT f.id FROM fiches f WHERE f.legacy = 'venue:' || events.venue_id) WHERE venue_id IS NOT NULL;
+
+CREATE TABLE event_fiches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  fiche_id INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'envisage',
+  fee_cents INTEGER,
+  set_start TEXT,
+  set_end TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE (event_id, fiche_id, role)
+);
+CREATE INDEX idx_event_fiches_fiche ON event_fiches(fiche_id);
+
+ALTER TABLE tasks ADD COLUMN domain TEXT NOT NULL DEFAULT 'general';
+
+CREATE TABLE publications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER REFERENCES events(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  network TEXT NOT NULL DEFAULT 'instagram',
+  publish_on TEXT,
+  status TEXT NOT NULL DEFAULT 'a_preparer',
+  owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  link TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE ideas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'soiree',
+  status TEXT NOT NULL DEFAULT 'proposee',
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  event_id INTEGER REFERENCES events(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE idea_votes (
+  idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (idea_id, user_id)
+);
+CREATE TABLE idea_comments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE meetings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  start_at TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  event_id INTEGER REFERENCES events(id) ON DELETE SET NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
 ];

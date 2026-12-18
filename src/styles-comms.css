@@ -166,7 +166,7 @@
   padding: 0 5px;
   border-radius: 99px;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-size: 11px;
   font-weight: 700;
   display: grid;
@@ -178,9 +178,9 @@
   place-items: center;
   border-radius: 50%;
   flex-shrink: 0;
-  background: #e3f0eb;
+  background: var(--primary-soft);
   color: var(--primary-hover);
-  border: 1px solid #cfe4dc;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 .comms-group-avatar-md {
@@ -198,7 +198,7 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: #fbfcfb;
+  background: var(--surface);
 }
 
 .comms-chat-empty {
@@ -278,7 +278,7 @@
 }
 
 .comms-day-sep span {
-  background: #e9efec;
+  background: var(--surface-3);
   color: var(--text-soft);
   font-size: 11.5px;
   font-weight: 650;
@@ -332,11 +332,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border: 1px solid transparent;
-  box-shadow: 0 1px 1px rgba(15, 35, 28, 0.04);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.16);
 }
 
 .comms-msg-bubble.theirs {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--border);
   border-top-left-radius: 5px;
   color: var(--text);
@@ -348,7 +348,7 @@
 
 .comms-msg-bubble.mine {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   border-top-right-radius: 5px;
 }
 
@@ -358,7 +358,7 @@
 
 .comms-msg-bubble.mine .mention {
   background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .comms-msg-time {
@@ -427,12 +427,12 @@
 }
 
 .comms-member-option:hover {
-  background: #fff;
+  background: var(--surface);
 }
 
 .comms-member-option.selected {
   background: var(--primary-soft);
-  border-color: #c4dfd5;
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 .comms-member-option input[type='checkbox'] {
@@ -481,8 +481,8 @@
 }
 
 .comms-announcement.pinned {
-  border-color: #ecd3a3;
-  box-shadow: 0 4px 16px rgba(165, 90, 7, 0.07);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  box-shadow: 0 4px 16px rgba(234, 183, 101, 0.07);
 }
 
 .comms-announcement.pinned::before {
@@ -492,7 +492,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  background: #e5a23a;
+  background: var(--primary);
 }
 
 .comms-announcement-inner {
@@ -580,7 +580,7 @@
 }
 
 .comms-notif-item.unread {
-  background: #f5faf8;
+  background: var(--primary-soft);
 }
 
 .comms-notif-item.unread:hover {

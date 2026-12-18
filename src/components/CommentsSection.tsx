@@ -110,7 +110,6 @@ export function CommentsSection({
           compact
           icon={<MessageCircle size={20} />}
           title="Aucun commentaire pour le moment"
-          description={canComment ? 'Lancez la discussion ou mentionnez un membre pour l’informer.' : undefined}
         />
       ) : (
         <ul className="comment-list">
