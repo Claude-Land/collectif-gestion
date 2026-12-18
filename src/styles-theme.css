@@ -2820,16 +2820,7 @@ body {
   .nx-hello h1 {
     flex: 1 0 100%;
   }
-  .nx-hello .page-actions {
-    flex: 1 0 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .nx-hello .btn {
-    justify-content: center;
-    min-height: 48px;
-  }
+
   .fin-table .fin-go {
     display: none !important;
   }

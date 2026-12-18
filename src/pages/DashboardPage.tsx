@@ -10,7 +10,6 @@ import {
   Clock,
   MapPin,
   Megaphone,
-  Plus,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -218,14 +217,6 @@ export default function DashboardPage() {
         <h1>
           {hello} {user?.firstName}
         </h1>
-        <div className="page-actions">
-          <Link to="/taches?new=1" className="btn btn-secondary">
-            <Plus size={16} /> Tâche
-          </Link>
-          <Link to="/evenements?new=1" className="btn btn-primary">
-            <Plus size={16} /> Événement
-          </Link>
-        </div>
       </header>
 
       {next ? (
@@ -301,9 +292,16 @@ export default function DashboardPage() {
               <SectionTitle
                 title="Mes tâches"
                 action={
-                  <Link to="/taches?mine=1" className="link-btn small">
-                    Voir mes tâches
-                  </Link>
+                  <span className="row" style={{ gap: 14 }}>
+                    {can('tasks.create') && (
+                      <Link to="/taches?new=1" className="link-btn small">
+                        + Tâche
+                      </Link>
+                    )}
+                    <Link to="/taches?mine=1" className="link-btn small">
+                      Voir mes tâches
+                    </Link>
+                  </span>
                 }
               />
               <Card>
