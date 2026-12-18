@@ -2851,7 +2851,6 @@ h1,
 /* Nom de la soirée : capitales */
 .nx-next-name,
 .event-card-title,
-.nx-title-eye + span,
 .event-name-caps {
   text-transform: uppercase;
 }
@@ -2871,6 +2870,9 @@ h1,
 .card-head h2,
 .card-head h3,
 .section-title h2,
+.nc-head h3,
+.finance-block-head h3,
+.task-section-title,
 .nx-next-kicker,
 .side-group-label {
   font-family: var(--font);
@@ -2900,4 +2902,15 @@ h1,
 }
 a {
   color: var(--ivoire);
+}
+/* Badges dans un titre : rester en Inter */
+h1 .badge,
+.page-header h1 .badge {
+  font-family: var(--font);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.eye-content {
+  font-family: var(--font);
+  text-transform: none;
 }

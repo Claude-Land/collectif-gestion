@@ -510,7 +510,7 @@ export default function EventDetailPage() {
               {new Date(event.startAt).getDate()}
             </Eye>
             <span className="row-wrap" style={{ gap: 10 }}>
-              {event.name}
+              <span className="event-name-caps">{event.name}</span>
               <Badge tone={statusTone(event.status)} dot>
                 {labelFor(EVENT_STATUSES, event.status)}
               </Badge>
