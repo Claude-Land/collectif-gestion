@@ -1,0 +1,592 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  CalendarDays,
+  ChevronRight,
+  Clock,
+  FilterX,
+  GripVertical,
+  KanbanSquare,
+  List,
+  Plus,
+  Search,
+  SquareCheckBig,
+  UserRound,
+} from 'lucide-react';
+import { apiGet, apiPatch, errorMessage } from '../lib/api';
+import { dueMeta, formatDateShort } from '../lib/format';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  Avatar,
+  AvatarStack,
+  Badge,
+  BadgeWithColor,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingBlock,
+} from './ui';
+import { CalendarMonth, type CalendarItem } from './CalendarMonth';
+import { TaskDetailModal } from './TaskDetailModal';
+import { TaskFormModal } from './TaskFormModal';
+import { TASK_PRIORITIES, labelFor } from '../../shared/permissions';
+
+type ViewMode = 'list' | 'kanban' | 'calendar';
+
+function priorityTone(priority: string): 'red' | 'amber' | 'blue' | 'neutral' {
+  if (priority === 'urgent') return 'red';
+  if (priority === 'high') return 'amber';
+  if (priority === 'medium') return 'blue';
+  return 'neutral';
+}
+
+export function TaskExplorer({
+  lockedEventId,
+  initialView = 'list',
+}: {
+  lockedEventId?: number;
+  initialView?: ViewMode;
+}) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialUrlView = searchParams.get('view');
+  const [view, setView] = useState<ViewMode>(
+    initialUrlView === 'kanban' || initialUrlView === 'calendar' || initialUrlView === 'list' ? initialUrlView : initialView,
+  );
+  const [search, setSearch] = useState(searchParams.get('search') ?? '');
+  const [eventId, setEventId] = useState(lockedEventId ? String(lockedEventId) : searchParams.get('eventId') ?? '');
+  const [assigneeId, setAssigneeId] = useState(searchParams.get('assigneeId') ?? '');
+  const [priority, setPriority] = useState(searchParams.get('priority') ?? '');
+  const [statusId, setStatusId] = useState(searchParams.get('statusId') ?? '');
+  const [mine, setMine] = useState(searchParams.get('mine') === '1');
+  const [overdue, setOverdue] = useState(searchParams.get('overdue') === '1');
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(() => {
+    const raw = searchParams.get('task');
+    return raw && Number.isFinite(Number(raw)) ? Number(raw) : null;
+  });
+  const [newOpen, setNewOpen] = useState(searchParams.get('new') === '1');
+  const savedTaskRef = useRef(false);
+  const [month, setMonth] = useState(() => new Date());
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dragOverStatus, setDragOverStatus] = useState<number | null>(null);
+
+  // Synchronise les paramètres d'URL (liens profonds : ?task=, ?new=1, ?mine=1, ?overdue=1).
+  useEffect(() => {
+    const rawTask = searchParams.get('task');
+    const nextTask = rawTask && Number.isFinite(Number(rawTask)) ? Number(rawTask) : null;
+    setSelectedTaskId(nextTask);
+    if (searchParams.get('new') === '1') setNewOpen(true);
+  }, [searchParams]);
+
+  const setParam = (key: string, value: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === null || value === '') next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const openTask = (id: number) => {
+    setSelectedTaskId(id);
+    setParam('task', String(id));
+  };
+  const closeTask = () => {
+    setSelectedTaskId(null);
+    setParam('task', null);
+  };
+  const openCreate = () => {
+    setNewOpen(true);
+    setParam('new', '1');
+  };
+  const closeCreate = () => {
+    setNewOpen(false);
+    // Après une création, onSaved a déjà posé `?task=ID` : ne pas réécrire l'URL avec un searchParams périmé.
+    if (savedTaskRef.current) {
+      savedTaskRef.current = false;
+      return;
+    }
+    setParam('new', null);
+  };
+  const changeView = (next: ViewMode) => {
+    setView(next);
+    setParam('view', next === 'list' ? null : next);
+  };
+
+  const statusesQuery = useQuery({
+    queryKey: ['task-statuses'],
+    queryFn: () => apiGet<{ statuses: any[] }>('/api/task-statuses'),
+    enabled: can('tasks.view'),
+  });
+  const eventsQuery = useQuery({
+    queryKey: ['events', 'options'],
+    queryFn: () => apiGet<{ events: any[] }>('/api/events?archived=include'),
+    enabled: can('events.view') && !lockedEventId,
+  });
+  const usersQuery = useQuery({
+    queryKey: ['user-options'],
+    queryFn: () => apiGet<{ users: any[] }>('/api/users/options'),
+    staleTime: 60000,
+  });
+
+  const effectiveEventId = lockedEventId ? String(lockedEventId) : eventId;
+  const params = new URLSearchParams();
+  if (search.trim()) params.set('search', search.trim());
+  if (effectiveEventId) params.set('eventId', effectiveEventId);
+  if (assigneeId) params.set('assigneeId', assigneeId);
+  if (priority) params.set('priority', priority);
+  if (statusId) params.set('statusId', statusId);
+  if (mine) params.set('mine', '1');
+
+  const tasksQuery = useQuery({
+    queryKey: ['tasks', { lockedEventId: lockedEventId ?? null, search, eventId: effectiveEventId, assigneeId, priority, statusId, mine }],
+    queryFn: () => apiGet<{ tasks: any[] }>(`/api/tasks?${params.toString()}`),
+  });
+
+  const statuses: any[] = (statusesQuery.data?.statuses ?? []).slice().sort((a, b) => a.position - b.position || a.id - b.id);
+  const events: any[] = (eventsQuery.data?.events ?? []).filter((e: any) => !e.archivedAt || String(e.id) === eventId);
+  const users: any[] = usersQuery.data?.users ?? [];
+
+  const allTasks: any[] = tasksQuery.data?.tasks ?? [];
+  const now = Date.now();
+  const visibleTasks = useMemo(() => {
+    if (!overdue) return allTasks;
+    return allTasks.filter((t) => !t.statusIsDone && t.dueDate && new Date(t.dueDate).getTime() < now);
+  }, [allTasks, overdue, now]);
+
+  const hasActiveFilters = !!(search.trim() || (!lockedEventId && eventId) || assigneeId || priority || statusId || mine || overdue);
+
+  const resetFilters = () => {
+    setSearch('');
+    if (!lockedEventId) setEventId('');
+    setAssigneeId('');
+    setPriority('');
+    setStatusId('');
+    setMine(false);
+    setOverdue(false);
+    const next = new URLSearchParams(searchParams);
+    for (const key of ['search', 'eventId', 'assigneeId', 'priority', 'statusId', 'mine', 'overdue']) next.delete(key);
+    setSearchParams(next, { replace: true });
+  };
+
+  const toggleMine = () => {
+    const next = !mine;
+    setMine(next);
+    setParam('mine', next ? '1' : null);
+  };
+  const toggleOverdue = () => {
+    const next = !overdue;
+    setOverdue(next);
+    setParam('overdue', next ? '1' : null);
+  };
+
+  const moveMutation = useMutation({
+    mutationFn: (vars: { taskId: number; statusId: number; title: string; statusName: string }) =>
+      apiPatch<any>(`/api/tasks/${vars.taskId}`, { statusId: vars.statusId }),
+    onSuccess: async (res, vars) => {
+      toast.success(`« ${vars.title} » déplacée vers « ${vars.statusName} ».`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['task', vars.taskId] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['event', res?.task?.eventId] }),
+      ]);
+    },
+    onError: (err) => {
+      toast.error(errorMessage(err));
+    },
+  });
+
+  const handleDrop = (e: React.DragEvent, status: any) => {
+    e.preventDefault();
+    setDragOverStatus(null);
+    const id = Number(e.dataTransfer.getData('text/plain'));
+    setDraggingId(null);
+    const task = visibleTasks.find((t) => t.id === id);
+    if (!task || task.statusId === status.id) return;
+    if (!can('tasks.edit')) {
+      toast.error('Vous n’avez pas la permission de modifier cette tâche.');
+      return;
+    }
+    moveMutation.mutate({ taskId: task.id, statusId: status.id, title: task.title, statusName: status.name });
+  };
+
+  const calendarItems: CalendarItem[] = visibleTasks
+    .filter((t) => !!t.dueDate)
+    .map((t) => ({
+      id: `task-${t.id}`,
+      title: t.title,
+      startAt: t.dueDate,
+      kind: 'task',
+      color: t.statusColor,
+      muted: t.statusIsDone,
+      onClick: () => openTask(t.id),
+    }));
+  const withoutDue = visibleTasks.filter((t) => !t.dueDate).length;
+
+  return (
+    <>
+      <Card className="explorer-bar">
+        <div className="explorer-filters">
+          <div className="search-box">
+            <Search size={16} />
+            <input
+              className="input"
+              placeholder="Rechercher une tâche…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Rechercher une tâche"
+            />
+          </div>
+          {!lockedEventId && can('events.view') && (
+            <select className="select" value={eventId} onChange={(e) => setEventId(e.target.value)} aria-label="Filtrer par événement">
+              <option value="">Tous les événements</option>
+              {events.map((ev: any) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                  {ev.archivedAt ? ' (archivé)' : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          <select className="select" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Filtrer par membre">
+            <option value="">Tous les membres</option>
+            {users.map((u: any) => (
+              <option key={u.id} value={u.id}>
+                {u.firstName} {u.lastName}
+              </option>
+            ))}
+          </select>
+          <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filtrer par priorité">
+            <option value="">Toutes priorités</option>
+            {TASK_PRIORITIES.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <select className="select" value={statusId} onChange={(e) => setStatusId(e.target.value)} aria-label="Filtrer par statut">
+            <option value="">Tous les statuts</option>
+            {statuses.map((s: any) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="explorer-actions">
+          <button type="button" className={`filter-toggle ${mine ? 'filter-toggle-active' : ''}`} onClick={toggleMine} aria-pressed={mine}>
+            <UserRound size={14} /> Mes tâches
+          </button>
+          <button
+            type="button"
+            className={`filter-toggle ${overdue ? 'filter-toggle-active filter-toggle-danger' : ''}`}
+            onClick={toggleOverdue}
+            aria-pressed={overdue}
+          >
+            <AlertTriangle size={14} /> En retard
+          </button>
+          {hasActiveFilters && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={resetFilters}>
+              <FilterX size={14} /> Réinitialiser
+            </button>
+          )}
+          <span className="grow" />
+          <span className="small muted nowrap">
+            {visibleTasks.length} tâche{visibleTasks.length > 1 ? 's' : ''}
+          </span>
+          <div className="view-switch" role="group" aria-label="Mode d’affichage">
+            <button type="button" className={view === 'list' ? 'active' : ''} onClick={() => changeView('list')}>
+              <List size={14} /> Liste
+            </button>
+            <button type="button" className={view === 'kanban' ? 'active' : ''} onClick={() => changeView('kanban')}>
+              <KanbanSquare size={14} /> Kanban
+            </button>
+            <button type="button" className={view === 'calendar' ? 'active' : ''} onClick={() => changeView('calendar')}>
+              <CalendarDays size={14} /> Calendrier
+            </button>
+          </div>
+          {can('tasks.create') && (
+            <Button size="sm" icon={<Plus size={15} />} onClick={openCreate}>
+              Nouvelle tâche
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      <div className="mt-16">
+        {tasksQuery.isLoading ? (
+          <Card>
+            <LoadingBlock label="Chargement des tâches…" />
+          </Card>
+        ) : tasksQuery.isError ? (
+          <Card>
+            <ErrorState message={errorMessage(tasksQuery.error)} onRetry={() => void tasksQuery.refetch()} />
+          </Card>
+        ) : visibleTasks.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={<SquareCheckBig size={24} />}
+              title={hasActiveFilters ? 'Aucune tâche ne correspond à ces filtres' : 'Aucune tâche pour le moment'}
+              description={
+                hasActiveFilters
+                  ? 'Modifiez ou réinitialisez les filtres pour élargir la recherche.'
+                  : 'Créez une tâche, attribuez-la à un ou plusieurs membres et suivez son avancement.'
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="secondary" icon={<FilterX size={15} />} onClick={resetFilters}>
+                    Réinitialiser les filtres
+                  </Button>
+                ) : can('tasks.create') ? (
+                  <Button icon={<Plus size={15} />} onClick={openCreate}>
+                    Créer une tâche
+                  </Button>
+                ) : undefined
+              }
+            />
+          </Card>
+        ) : view === 'list' ? (
+          <Card>
+            <div className="table-wrap">
+              <table className="table task-table">
+                <thead>
+                  <tr>
+                    <th>Tâche</th>
+                    <th>Statut</th>
+                    <th>Priorité</th>
+                    <th>Assignés</th>
+                    <th>Échéance</th>
+                    <th aria-label="Ouvrir" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleTasks.map((task) => {
+                    const due = dueMeta(task.dueDate);
+                    const late = !task.statusIsDone && due.overdue;
+                    return (
+                      <tr key={task.id} className="table-clickable" onClick={() => openTask(task.id)}>
+                        <td>
+                          <button
+                            type="button"
+                            className="link-btn task-title-link"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTask(task.id);
+                            }}
+                          >
+                            {task.title}
+                          </button>
+                          <div className="small muted task-row-meta">
+                            {task.eventName ? <span>{task.eventName}</span> : <span>Tâche du collectif</span>}
+                            {task.phaseName && <span> · {task.phaseName}</span>}
+                            {task.subtaskCount > 0 && (
+                              <span>
+                                {' '}
+                                · {task.doneSubtaskCount}/{task.subtaskCount} sous-tâche{task.subtaskCount > 1 ? 's' : ''}
+                              </span>
+                            )}
+                            {task.commentCount > 0 && <span> · {task.commentCount} commentaire{task.commentCount > 1 ? 's' : ''}</span>}
+                            {task.dependencyCount > 0 && <span> · {task.dependencyCount} dépendance{task.dependencyCount > 1 ? 's' : ''}</span>}
+                          </div>
+                        </td>
+                        <td>
+                          <BadgeWithColor color={task.statusColor}>{task.statusName}</BadgeWithColor>
+                        </td>
+                        <td>
+                          <Badge tone={priorityTone(task.priority)}>{labelFor(TASK_PRIORITIES, task.priority)}</Badge>
+                        </td>
+                        <td>
+                          {task.assignees.length === 0 ? (
+                            <span className="small muted">Non assignée</span>
+                          ) : (
+                            <span className="task-assignees-cell">
+                              <AvatarStack users={task.assignees} max={3} size="xs" />
+                              <span className="small">
+                                {task.assignees.length === 1
+                                  ? `${task.assignees[0].firstName} ${task.assignees[0].lastName}`
+                                  : `${task.assignees[0].firstName} +${task.assignees.length - 1}`}
+                              </span>
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {task.dueDate ? (
+                            <span className={`due-pill due-${task.statusIsDone ? 'normal' : due.tone}`}>
+                              {late && <AlertTriangle size={12} />}
+                              {late ? due.label : formatDateShort(task.dueDate)}
+                              {!late && !task.statusIsDone && (
+                                <span className="due-pill-time">{due.tone === 'overdue' ? ' · en retard' : ''}</span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="small muted">Sans échéance</span>
+                          )}
+                        </td>
+                        <td>
+                          <ChevronRight size={16} className="muted" />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ) : view === 'kanban' ? (
+          <>
+            <p className="small muted mb-8">
+              Glissez-déposez les cartes entre les colonnes pour changer leur statut, ou ouvrez une tâche pour la modifier en
+              détail. Une tâche bloquée par une dépendance non terminée ne peut pas passer dans un statut « terminé ».
+            </p>
+            <div className="kanban-board">
+              {statuses.map((status) => {
+                const columnTasks = visibleTasks.filter((t) => t.statusId === status.id);
+                return (
+                  <div
+                    key={status.id}
+                    className={`kanban-col ${dragOverStatus === status.id ? 'kanban-col-over' : ''}`}
+                    onDragOver={(e) => {
+                      if (draggingId == null) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverStatus !== status.id) setDragOverStatus(status.id);
+                    }}
+                    onDragLeave={(e) => {
+                      if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                      if (dragOverStatus === status.id) setDragOverStatus(null);
+                    }}
+                    onDrop={(e) => handleDrop(e, status)}
+                  >
+                    <div className="kanban-col-head">
+                      <span className="kanban-col-dot" style={{ background: status.color }} />
+                      <strong>{status.name}</strong>
+                      <span className="kanban-col-count">{columnTasks.length}</span>
+                      {status.isDone && <Badge tone="green">Terminé</Badge>}
+                    </div>
+                    <div className="kanban-col-body">
+                      {columnTasks.length === 0 ? (
+                        <div className="kanban-empty">Aucune tâche</div>
+                      ) : (
+                        columnTasks.map((task) => {
+                          const due = dueMeta(task.dueDate);
+                          const late = !task.statusIsDone && due.overdue;
+                          return (
+                            <article
+                              key={task.id}
+                              className={`kanban-card ${draggingId === task.id ? 'kanban-card-dragging' : ''}`}
+                              draggable={can('tasks.edit')}
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData('text/plain', String(task.id));
+                                e.dataTransfer.effectAllowed = 'move';
+                                setDraggingId(task.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggingId(null);
+                                setDragOverStatus(null);
+                              }}
+                              onClick={() => openTask(task.id)}
+                            >
+                              <div className="kanban-card-top">
+                                <Badge tone={priorityTone(task.priority)}>{labelFor(TASK_PRIORITIES, task.priority)}</Badge>
+                                <span className="grow" />
+                                {can('tasks.edit') && <GripVertical size={15} className="kanban-grip" />}
+                              </div>
+                              <h4>{task.title}</h4>
+                              {task.eventName && <div className="kanban-event">{task.eventName}</div>}
+                              <div className="kanban-card-meta">
+                                {task.dueDate && (
+                                  <span className={`due-pill due-${task.statusIsDone ? 'normal' : due.tone}`}>
+                                    <Clock size={12} /> {due.label}
+                                  </span>
+                                )}
+                                {task.subtaskCount > 0 && (
+                                  <span className="small muted">
+                                    {task.doneSubtaskCount}/{task.subtaskCount} étapes
+                                  </span>
+                                )}
+                              </div>
+                              <div className="kanban-card-foot">
+                                {task.assignees.length > 0 ? (
+                                  <AvatarStack users={task.assignees} max={4} size="xs" />
+                                ) : (
+                                  <span className="small muted">Non assignée</span>
+                                )}
+                                {task.commentCount > 0 && (
+                                  <span className="small muted">
+                                    {task.commentCount} commentaire{task.commentCount > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="stack">
+            <Card className="calendar-card">
+              <CalendarMonth month={month} onMonthChange={setMonth} items={calendarItems} />
+            </Card>
+            <div className="calendar-legend">
+              <span className="small muted">
+                Les tâches sont placées à leur date d’échéance et colorées selon leur statut. Cliquez sur une tâche pour
+                l’ouvrir.
+                {withoutDue > 0
+                  ? ` ${withoutDue} tâche${withoutDue > 1 ? 's' : ''} sans échéance ne figure${withoutDue > 1 ? 'nt' : ''} pas dans le calendrier.`
+                  : ''}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <TaskFormModal
+        open={newOpen}
+        onClose={closeCreate}
+        defaultEventId={lockedEventId ?? (eventId ? Number(eventId) : null)}
+        onSaved={(detail) => {
+          savedTaskRef.current = true;
+          setNewOpen(false);
+          setSelectedTaskId(detail.task.id);
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.delete('new');
+              next.set('task', String(detail.task.id));
+              return next;
+            },
+            { replace: true },
+          );
+        }}
+      />
+      <TaskDetailModal
+        taskId={selectedTaskId}
+        open={selectedTaskId != null}
+        onClose={closeTask}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+        }}
+        onOpenTask={(id) => {
+          setSelectedTaskId(id);
+          setParam('task', String(id));
+        }}
+      />
+    </>
+  );
+}
