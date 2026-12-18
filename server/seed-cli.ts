@@ -1,15 +1,10 @@
 import { openDatabase } from './db';
-import { getConfig } from './config';
 import { ensureSeeded } from './seed';
 
 async function main() {
-  const config = getConfig();
   openDatabase();
-  if (!config.demoMode) {
-    process.env.DEMO_MODE = '0';
-  }
-  await ensureSeeded();
-  console.log(config.demoMode ? 'Base initialisée avec les données de démonstration.' : 'Base initialisée (rôles, statuts et compte administrateur).');
+  const result = await ensureSeeded();
+  console.log(result.created ? 'Base initialisée (statuts et premier compte).' : 'Base déjà initialisée : rien à faire.');
 }
 
 main().catch((error) => {

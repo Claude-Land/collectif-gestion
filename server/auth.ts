@@ -146,7 +146,7 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
   }
   if (session.expires_at < nowIso()) {
     db.prepare('DELETE FROM sessions WHERE id = ?').run(session.id);
-    next(unauthorized('Votre session a expiré. Reconnectez-vous.'));
+    next(unauthorized('Ta session a expiré. Reconnecte-toi.'));
     return;
   }
   const user = loadAuthUser(session.user_id);

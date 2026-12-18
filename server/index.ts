@@ -8,10 +8,10 @@ async function main() {
   const config = getConfig();
   openDatabase();
   await ensureSeeded();
-  if (!config.demoMode) startAutoBackup();
+  startAutoBackup();
   const app = createApp();
   const server = app.listen(config.port, process.env.HOST || '0.0.0.0', () => {
-    console.log(`[noctra] Serveur prêt sur http://${process.env.HOST || '0.0.0.0'}:${config.port} (${config.nodeEnv}, démo=${config.demoMode ? 'oui' : 'non'})`);
+    console.log(`[noctra] Serveur prêt sur http://${process.env.HOST || '0.0.0.0'}:${config.port} (${config.nodeEnv})`);
   });
   const shutdown = (signal: string) => {
     console.log(`[noctra] Arrêt reçu (${signal})…`);

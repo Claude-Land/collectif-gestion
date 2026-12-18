@@ -38,7 +38,7 @@ export function EventFormModal({
   const isEdit = !!event?.id;
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { user, can } = useAuth();
+  const { user } = useAuth();
   const initialized = useRef(false);
 
   const [name, setName] = useState('');
@@ -138,7 +138,7 @@ export function EventFormModal({
     const startIso = fromDateTimeLocal(startAt);
     const endIso = fromDateTimeLocal(endAt);
     if (!startIso || !endIso) {
-      setError('Renseignez une date et une heure de début et de fin valides.');
+      setError('Indique une date et une heure de début et de fin valides.');
       return;
     }
     const payload = {
@@ -154,7 +154,7 @@ export function EventFormModal({
     };
     const parsed = isEdit ? eventUpdateSchema.safeParse(payload) : eventCreateSchema.safeParse(payload);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Vérifiez les informations saisies.');
+      setError(parsed.error.issues[0]?.message ?? 'Vérifie les informations saisies.');
       return;
     }
     setSaving(true);
@@ -162,7 +162,7 @@ export function EventFormModal({
       const res = isEdit
         ? await apiPatch<any>(`/api/events/${event.id}`, parsed.data)
         : await apiPost<any>('/api/events', parsed.data);
-      toast.success(isEdit ? 'Événement mis à jour.' : 'Événement créé. Vous pouvez maintenant le préparer.');
+      toast.success(isEdit ? 'Événement mis à jour.' : 'Événement créé. Tu peux maintenant le préparer.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['events'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),

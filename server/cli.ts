@@ -36,8 +36,16 @@ async function importMembers(file: string): Promise<void> {
       console.log(`- ${raw.firstName} : ignoré, adresse e-mail manquante.`);
       continue;
     }
-    if (db.prepare('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE').get(raw.email)) {
-      console.log(`- ${raw.firstName} : compte déjà présent.`);
+    const existing = db.prepare('SELECT id, title FROM users WHERE email = ? COLLATE NOCASE').get(raw.email) as { id: number; title: string | null } | undefined;
+    if (existing) {
+      // Compte déjà là (par exemple le premier compte créé au démarrage) : on complète seulement ce qui manque.
+      const hasResp = db.prepare('SELECT 1 FROM responsibilities WHERE user_id = ?').get(existing.id);
+      if (!existing.title && raw.title) db.prepare('UPDATE users SET title = ?, updated_at = ? WHERE id = ?').run(raw.title, new Date().toISOString(), existing.id);
+      if (!hasResp)
+        (raw.responsibilities || []).forEach((r: { label: string; isSupport?: boolean }, position: number) =>
+          db.prepare('INSERT OR IGNORE INTO responsibilities (user_id, label, is_support, position) VALUES (?, ?, ?, ?)').run(existing.id, r.label, r.isSupport ? 1 : 0, position),
+        );
+      console.log(`- ${raw.firstName} : compte déjà présent, profil complété si besoin.`);
       continue;
     }
     const password = tempPassword();

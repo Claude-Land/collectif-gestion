@@ -228,7 +228,7 @@ export function TaskDetailModal({
     }
     const parsed = taskUpdateSchema.safeParse(payload);
     if (!parsed.success) {
-      setDetailError(parsed.error.issues[0]?.message ?? 'Vérifiez les informations saisies.');
+      setDetailError(parsed.error.issues[0]?.message ?? 'Vérifie les informations saisies.');
       return;
     }
     setSaving(true);
@@ -467,7 +467,7 @@ export function TaskDetailModal({
 
           {!permissions?.canManageStructure && permissions?.canEdit && (
             <div className="info-banner">
-              <Lock size={15} /> Votre compte vous permet de mettre à jour cette tâche, mais pas de modifier ses assignés, son
+              <Lock size={15} /> Ton compte te permet de mettre à jour cette tâche, mais pas de modifier ses assignés, son
               événement ou ses dépendances.
             </div>
           )}
@@ -494,7 +494,7 @@ export function TaskDetailModal({
                       rows={3}
                       value={form.description}
                       onChange={(e) => updateForm({ description: e.target.value })}
-                      placeholder="Ajoutez du contexte, des consignes ou des liens…"
+                      placeholder="Ajoute du contexte, des consignes ou des liens…"
                       maxLength={5000}
                     />
                   </Field>
@@ -577,7 +577,7 @@ export function TaskDetailModal({
                 )}
                 {dirty && (
                   <div className="dirty-hint">
-                    <Clock size={14} /> Modifications non enregistrées — utilisez « Enregistrer » en bas de la fenêtre.
+                    <Clock size={14} /> Modifications non enregistrées — utilise « Enregistrer » en bas de la fenêtre.
                   </div>
                 )}
               </>

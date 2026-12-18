@@ -29,7 +29,7 @@ export async function api<T = any>(path: string, options: RequestOptions = {}): 
   try {
     res = await fetch(path, { method, headers, body, credentials: 'same-origin' });
   } catch {
-    throw new ApiError('Impossible de joindre le serveur. Vérifiez votre connexion.', 0);
+    throw new ApiError('Impossible de joindre le serveur. Vérifie ta connexion.', 0);
   }
   const contentType = res.headers.get('content-type') ?? '';
   let data: any = null;
@@ -47,7 +47,7 @@ export async function api<T = any>(path: string, options: RequestOptions = {}): 
     const message =
       (data && typeof data === 'object' && typeof data.error === 'string' && data.error) ||
       (res.status === 401
-        ? 'Session expirée. Reconnectez-vous.'
+        ? 'Session expirée. Reconnecte-toi.'
         : res.status === 403
           ? 'Accès refusé.'
           : res.status === 404

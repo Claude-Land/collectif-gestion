@@ -8,15 +8,15 @@ Une seule application Node.js (interface React + API Express) avec une base SQLi
 
 ## Essayer en local
 
-Node.js 22 LTS recommandé.
+Node.js 22 LTS.
 
 ```bash
 npm ci
 npm run build
-DEMO_MODE=1 DATA_DIR=./data-demo npm start
+ADMIN_EMAIL=toi@exemple.ch DATA_DIR=./data-local npm start
 ```
 
-Puis http://localhost:3001. Comptes d’exemple : `julien@noctra.test`, `marine@noctra.test`, etc., mot de passe `Noctra123!`. Les prénoms et responsabilités sont réels, **tout le reste est inventé** (fiches, dates, montants, tâches).
+Puis http://localhost:3001. Au premier démarrage, la base est vide : le premier compte est créé avec `ADMIN_EMAIL` et son mot de passe provisoire s’affiche dans le terminal.
 
 ## Règles d’accès
 

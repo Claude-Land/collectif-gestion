@@ -336,7 +336,7 @@ export default function EventDetailPage() {
   const addTeamMember = async () => {
     setTeamError(null);
     if (!newMemberId) {
-      setTeamError('Sélectionnez un membre à ajouter à l’équipe.');
+      setTeamError('Choisis un membre à ajouter à l’équipe.');
       return;
     }
     setTeamBusy('add');
@@ -452,7 +452,7 @@ export default function EventDetailPage() {
     return (
       <Card>
         <ErrorState
-          message={detailQuery.isError ? errorMessage(detailQuery.error) : 'Événement introuvable ou vous n’avez pas accès à cet événement.'}
+          message={detailQuery.isError ? errorMessage(detailQuery.error) : 'Événement introuvable ou tu n’as pas accès à cet événement.'}
           onRetry={() => void detailQuery.refetch()}
         />
         <div
@@ -551,7 +551,7 @@ export default function EventDetailPage() {
 
       {event.archivedAt && (
         <div className="info-banner" style={{ marginBottom: 14 }}>
-          <Archive size={15} /> Cet événement est archivé. Il reste consultable et modifiable selon vos permissions ; restaurez-le pour le remettre dans les
+          <Archive size={15} /> Cet événement est archivé. Il reste consultable et modifiable selon tes droits ; restaure-le pour le remettre dans les
           événements actifs.
         </div>
       )}
@@ -790,7 +790,7 @@ export default function EventDetailPage() {
                     </div>
                   ) : (
                     <p className="small muted" style={{ margin: '4px 0 0' }}>
-                      Aucun responsable principal. Modifiez l’événement pour en désigner un.
+                      Aucun responsable principal. Modifie l’événement pour en désigner un.
                     </p>
                   )}
                 </div>

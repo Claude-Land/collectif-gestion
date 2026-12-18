@@ -107,7 +107,7 @@ networkRouter.delete('/:id', asyncHandler((req, res) => {
   const linked = (getDb()
     .prepare('SELECT (SELECT COUNT(*) FROM event_fiches WHERE fiche_id = ?) + (SELECT COUNT(*) FROM events WHERE place_id = ?) AS c')
     .get(id, id) as { c: number }).c;
-  if (linked) throw conflict('Cette fiche est liée à au moins un événement. Retirez-la d’abord des événements concernés.');
+  if (linked) throw conflict('Cette fiche est liée à au moins un événement. Retire-la d’abord des événements concernés.');
   getDb().prepare('DELETE FROM fiches WHERE id = ?').run(id);
   logActivity({ actorId: actor.id, action: 'fiche.deleted', entityType: 'fiche', entityId: id, summary: `${actor.firstName} a supprimé la fiche « ${fiche.name} »` });
   res.json({ ok: true });

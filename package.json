@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:demo": "DEMO_MODE=1 tsx server/seed-cli.ts",
     "seed:admin": "tsx server/seed-cli.ts",
     "backup": "tsx server/cli.ts backup",
     "restore": "tsx server/cli.ts restore",

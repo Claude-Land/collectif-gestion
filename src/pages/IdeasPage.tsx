@@ -179,7 +179,7 @@ export default function IdeasPage() {
                     if (draft.trim() && (await run(() => apiPost(`/api/ideas/${idea.id}/comments`, { body: draft })))) setDraft('');
                   }}
                 >
-                  <input className="input grow" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Votre commentaire…" aria-label="Commentaire" />
+                  <input className="input grow" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ton commentaire…" aria-label="Commentaire" />
                   <Button size="sm" type="submit">
                     Envoyer
                   </Button>

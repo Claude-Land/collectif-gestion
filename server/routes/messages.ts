@@ -110,7 +110,7 @@ messagesRouter.post(
     const data = validate(conversationSchema, req.body);
     const db = getDb();
     const otherIds = [...new Set(data.userIds)].filter((id) => id !== actor.id);
-    if (!otherIds.length) throw badRequest('Sélectionnez au moins un autre membre.');
+    if (!otherIds.length) throw badRequest('Choisis au moins un autre membre.');
     const placeholders = otherIds.map(() => '?').join(',');
     const activeUsers = db
       .prepare(`SELECT id, first_name, last_name FROM users WHERE status = 'active' AND id IN (${placeholders})`)
@@ -250,7 +250,7 @@ messagesRouter.post(
           notify({
             userId: member.id,
             type: 'mention',
-            title: `${actor.firstName} ${actor.lastName} vous a mentionné`,
+            title: `${actor.firstName} ${actor.lastName} t’a mentionné`,
             body: preview,
             link,
           });

@@ -181,7 +181,7 @@ export default function NotificationsPage() {
             {filter === 'unread' ? (
               <EmptyState
                 icon={<CheckCheck size={22} />}
-                title="Vous êtes à jour"
+                title="Tu es à jour"
                 action={
                   notifications.length > 0 ? (
                     <Button variant="secondary" size="sm" icon={<MailOpen size={14} />} onClick={() => setFilter('all')}>

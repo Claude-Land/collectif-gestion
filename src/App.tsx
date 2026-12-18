@@ -30,7 +30,7 @@ function FullScreenLoader() {
   return (
     <div className="app-loading">
       <Spinner size={28} />
-      <p>Chargement de votre espace…</p>
+      <p>Chargement de ton espace…</p>
     </div>
   );
 }
@@ -55,7 +55,7 @@ function AccessDenied() {
         action={
           can('dashboard.view') ? (
             <Link to="/" className="btn btn-primary btn-md">
-              Retour au tableau de bord
+              Retour à l’accueil
             </Link>
           ) : undefined
         }

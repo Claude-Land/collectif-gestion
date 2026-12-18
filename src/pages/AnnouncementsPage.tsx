@@ -262,7 +262,7 @@ export default function AnnouncementsPage() {
               className="input textarea"
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Rédigez votre annonce…"
+              placeholder="Écris ton annonce…"
               rows={7}
               maxLength={5000}
               required
@@ -274,7 +274,7 @@ export default function AnnouncementsPage() {
             label={
               <span>
                 <strong>Épingler cette annonce</strong>
-                <span className="muted small"> — elle restera en tête de la liste et du tableau de bord.</span>
+                <span className="muted small"> — elle restera en tête de la liste et de l’accueil.</span>
               </span>
             }
           />

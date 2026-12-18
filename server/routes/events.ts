@@ -278,7 +278,7 @@ eventsRouter.post(
           userId: member.userId,
           type: 'event_team',
           title: 'Nouvel événement',
-          body: `Vous avez été ajouté à l’équipe de « ${data.name} ».`,
+          body: `Tu as été ajouté à l’équipe de « ${data.name} ».`,
           link: `/evenements/${eventId}`,
         });
         logActivity({
@@ -295,7 +295,7 @@ eventsRouter.post(
           userId: managerId,
           type: 'event_manager',
           title: 'Responsabilité d’événement',
-          body: `Vous êtes responsable principal de « ${data.name} ».`,
+          body: `Tu es responsable principal de « ${data.name} ».`,
           link: `/evenements/${eventId}`,
         });
       }
@@ -411,7 +411,7 @@ eventsRouter.patch(
             userId: a.userId,
             type: 'event_team',
             title: 'Ajout à une équipe événement',
-            body: `Vous avez été ajouté à l’équipe de « ${data.name ?? existing.name} ».`,
+            body: `Tu as été ajouté à l’équipe de « ${data.name ?? existing.name} ».`,
             link: `/evenements/${id}`,
           });
         }
@@ -425,7 +425,7 @@ eventsRouter.patch(
           userId: newManagerId,
           type: 'event_manager',
           title: 'Responsabilité d’événement',
-          body: `Vous êtes désormais responsable principal de « ${data.name ?? existing.name} ».`,
+          body: `Tu es désormais responsable principal de « ${data.name ?? existing.name} ».`,
           link: `/evenements/${id}`,
         });
       }
@@ -619,7 +619,7 @@ eventsRouter.post(
           userId: data.userId,
           type: 'event_team',
           title: 'Ajout à une équipe événement',
-          body: `Vous avez été ajouté à l’équipe de « ${event.name} ».`,
+          body: `Tu as été ajouté à l’équipe de « ${event.name} ».`,
           link: `/evenements/${eventId}`,
         });
       }

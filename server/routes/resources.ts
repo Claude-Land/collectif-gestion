@@ -257,7 +257,7 @@ resourcesRouter.delete(
     const active = (
       db.prepare("SELECT COUNT(*) AS c FROM reservations WHERE resource_id = ? AND status IN ('reserved', 'checked_out')").get(id) as { c: number }
     ).c;
-    if (active > 0) throw conflict('Ce matériel possède des réservations actives. Annulez-les ou retournez-le avant suppression.');
+    if (active > 0) throw conflict('Ce matériel possède des réservations actives. Annule-les ou rends-le avant suppression.');
     const remove = db.transaction(() => {
       db.prepare('DELETE FROM resources WHERE id = ?').run(id);
       logActivity({

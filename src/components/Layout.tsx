@@ -126,7 +126,8 @@ export function Layout() {
         <main className="page">
           {user?.mustChangePassword && (
             <div className="info-banner" style={{ marginBottom: 14 }}>
-              Mot de passe provisoire : <Link to="/profil">choisissez le vôtre</Link>.
+              <span>Ton mot de passe est provisoire.</span>
+              <Link to="/profil">Choisis le tien</Link>
             </div>
           )}
           <Outlet />

@@ -99,7 +99,7 @@ export function EventLinks({ eventId, lineup, eventStart, placeId }: { eventId: 
               <ContactLinks fiche={place} />
             </>
           ) : (
-            <span className="small muted">Aucun lieu choisi. Utilisez « Modifier » en haut de la page.</span>
+            <span className="small muted">Aucun lieu choisi. Utilise « Modifier » en haut de la page.</span>
           )}
         </Card>
       )}

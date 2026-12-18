@@ -8,7 +8,6 @@ export type AppConfig = {
   uploadsDir: string;
   backupsDir: string;
   tmpDir: string;
-  demoMode: boolean;
   cookieSecure: boolean;
   nodeEnv: string;
   maxUploadBytes: number;
@@ -24,7 +23,6 @@ export function getConfig(): AppConfig {
     uploadsDir: path.join(dataDir, 'uploads'),
     backupsDir: path.join(dataDir, 'backups'),
     tmpDir: path.join(dataDir, 'tmp'),
-    demoMode: process.env.DEMO_MODE === '1',
     cookieSecure: process.env.COOKIE_SECURE !== undefined ? process.env.COOKIE_SECURE === '1' : nodeEnv === 'production',
     nodeEnv,
     maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 25) * 1024 * 1024,

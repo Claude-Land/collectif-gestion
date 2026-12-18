@@ -477,7 +477,7 @@ function ResourceFormModal({ resource, onClose }: { resource: Resource | null; o
     if (values.name.trim().length < 2) errors.name = 'Le nom doit contenir au moins 2 caractères.';
     const qty = Number(values.quantityTotal);
     if (!values.quantityTotal.trim() || !Number.isInteger(qty) || qty < 1) {
-      errors.quantityTotal = 'Indiquez une quantité entière supérieure ou égale à 1.';
+      errors.quantityTotal = 'Indique une quantité entière supérieure ou égale à 1.';
     }
     const rawValue = values.purchaseValue.trim().replace(',', '.');
     let purchaseValueCents: number | null = null;

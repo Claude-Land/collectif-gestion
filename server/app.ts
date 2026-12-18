@@ -153,7 +153,7 @@ export function createApp() {
       }
     }
     console.error(`[ERREUR] ${req.method} ${req.originalUrl}`, err);
-    res.status(500).json({ error: 'Une erreur interne est survenue. Réessayez ou contactez un administrateur.' });
+    res.status(500).json({ error: 'Une erreur interne est survenue. Réessaie ou préviens l’admin.' });
   });
 
   return app;

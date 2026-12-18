@@ -187,7 +187,7 @@ function validateDependencies(taskId: number | null, dependsOnIds: number[], vie
   for (const depId of unique) {
     const dep = getTaskRow(depId);
     if (!dep) throw badRequest('Une des tâches prérequises est introuvable.');
-    if (!canViewTask(viewer as any, depId)) throw forbidden('Vous ne pouvez pas lier une tâche que vous ne pouvez pas consulter.');
+    if (!canViewTask(viewer as any, depId)) throw forbidden('Tu ne peux pas lier une tâche que tu ne peux pas consulter.');
     if (taskId != null && wouldCreateCycle(depId, taskId)) {
       const title = (db.prepare('SELECT title FROM tasks WHERE id = ?').get(depId) as { title: string }).title;
       throw conflict(`Dépendance circulaire : « ${title} » dépend déjà (directement ou non) de cette tâche.`);
@@ -348,7 +348,7 @@ tasksRouter.post(
     if (eventId != null) {
       if (!canViewEvent(actor, eventId)) throw badRequest('Événement introuvable ou non accessible.');
     } else if (phaseId != null) {
-      throw badRequest('Choisissez un événement avant de sélectionner une phase.');
+      throw badRequest('Choisis un événement avant de sélectionner une phase.');
     }
     assertPhaseMatchesEvent(phaseId, eventId);
     const status = data.statusId ? getStatus(data.statusId) : getDefaultStatus();
@@ -409,7 +409,7 @@ tasksRouter.post(
           userId: uid,
           type: 'task_assigned',
           title: 'Nouvelle tâche attribuée',
-          body: `${actor.firstName} ${actor.lastName} vous a attribué « ${data.title} ».`,
+          body: `${actor.firstName} ${actor.lastName} t’a attribué « ${data.title} ».`,
           link,
           aggregateKey: { type: 'task_assigned', link },
         });
@@ -435,7 +435,7 @@ tasksRouter.patch(
     const restrictedKeys = ['assigneeIds', 'dependsOnIds', 'eventId', 'phaseId'] as const;
     for (const key of restrictedKeys) {
       if (data[key] !== undefined && !fullEdit) {
-        throw forbidden('Votre rôle permet de mettre à jour la tâche, mais pas de modifier ses assignés, son événement ou ses dépendances.');
+        throw forbidden('Ton rôle permet de mettre à jour la tâche, mais pas de modifier ses assignés, son événement ou ses dépendances.');
       }
     }
     const db = getDb();
@@ -585,7 +585,7 @@ tasksRouter.patch(
         notifyAssignees(addedAssignees, {
           type: 'task_assigned',
           title: 'Nouvelle tâche attribuée',
-          body: `${actor.firstName} ${actor.lastName} vous a attribué « ${nextTitle} ».`,
+          body: `${actor.firstName} ${actor.lastName} t’a attribué « ${nextTitle} ».`,
           link,
           actorId: -1,
         });
@@ -596,7 +596,7 @@ tasksRouter.patch(
           userId: uid,
           type: 'task_unassigned',
           title: 'Tâche réattribuée',
-          body: `Vous n’êtes plus assigné à « ${nextTitle} ».`,
+          body: `Tu n’es plus assigné à « ${nextTitle} ».`,
           link,
         });
       }
@@ -784,13 +784,13 @@ tasksRouter.post(
     const task = getTaskRow(taskId);
     if (!task) throw notFound('Tâche introuvable.');
     if (!canEditTask(actor, taskId)) throw forbidden();
-    if (!canManageTaskStructure(actor)) throw forbidden('Vous ne pouvez pas modifier les dépendances de cette tâche.');
+    if (!canManageTaskStructure(actor)) throw forbidden('Tu ne peux pas modifier les dépendances de cette tâche.');
     const data = validate(dependencySchema, req.body);
     const depId = data.dependsOnTaskId;
     const dep = getTaskRow(depId);
     if (!dep) throw badRequest('Tâche prérequise introuvable.');
     if (depId === taskId) throw badRequest('Une tâche ne peut pas dépendre d’elle-même.');
-    if (!canViewTask(actor, depId)) throw forbidden('Vous ne pouvez pas lier une tâche que vous ne pouvez pas consulter.');
+    if (!canViewTask(actor, depId)) throw forbidden('Tu ne peux pas lier une tâche que tu ne peux pas consulter.');
     const db = getDb();
     const exists = db.prepare('SELECT 1 FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?').get(taskId, depId);
     if (exists) throw conflict('Cette dépendance existe déjà.');
@@ -836,7 +836,7 @@ tasksRouter.delete(
     const task = getTaskRow(taskId);
     if (!task) throw notFound('Tâche introuvable.');
     if (!canEditTask(actor, taskId)) throw forbidden();
-    if (!canManageTaskStructure(actor)) throw forbidden('Vous ne pouvez pas modifier les dépendances de cette tâche.');
+    if (!canManageTaskStructure(actor)) throw forbidden('Tu ne peux pas modifier les dépendances de cette tâche.');
     const db = getDb();
     const dep = getTaskRow(depId);
     const existing = db.prepare('SELECT 1 FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?').get(taskId, depId);
@@ -1008,7 +1008,7 @@ taskStatusesRouter.patch(
       if (blocked.length) {
         const blockedTasks = [...new Map(blocked.map((b) => [b.taskId, { id: b.taskId, title: b.taskTitle }])).values()];
         throw conflict(
-          `Impossible de marquer ce statut comme terminé : ${describeBlockedTasks(blocked)} dépende${blockedTasks.length > 1 ? 'nt' : ''} encore de tâches non terminées. Terminez d’abord ces dépendances ou déplacez ces tâches.`,
+          `Impossible de marquer ce statut comme terminé : ${describeBlockedTasks(blocked)} dépende${blockedTasks.length > 1 ? 'nt' : ''} encore de tâches non terminées. Termine d’abord ces dépendances ou déplace ces tâches.`,
           { blockedTasks, incompleteDependencies: blocked },
         );
       }
@@ -1062,7 +1062,7 @@ taskStatusesRouter.delete(
     if (taskCount > 0) {
       const raw = req.query.replacementId;
       if (!raw) {
-        throw conflict('Ce statut est utilisé par des tâches. Choisissez un statut de remplacement.', {
+        throw conflict('Ce statut est utilisé par des tâches. Choisis un statut de remplacement.', {
           code: 'REPLACEMENT_REQUIRED',
           taskCount,
         });
@@ -1078,7 +1078,7 @@ taskStatusesRouter.delete(
         if (blocked.length) {
           const blockedTasks = [...new Map(blocked.map((b) => [b.taskId, { id: b.taskId, title: b.taskTitle }])).values()];
           throw conflict(
-            `Impossible de supprimer ce statut vers un statut terminé : ${describeBlockedTasks(blocked)} dépende${blockedTasks.length > 1 ? 'nt' : ''} encore de tâches non terminées. Terminez d’abord ces dépendances ou choisissez un statut de remplacement non terminé.`,
+            `Impossible de supprimer ce statut vers un statut terminé : ${describeBlockedTasks(blocked)} dépende${blockedTasks.length > 1 ? 'nt' : ''} encore de tâches non terminées. Termine d’abord ces dépendances ou choisis un statut de remplacement non terminé.`,
             { blockedTasks, incompleteDependencies: blocked },
           );
         }
@@ -1087,7 +1087,7 @@ taskStatusesRouter.delete(
         const dependents = doneDependentsOfTasks(taskIds, [id, replacementId]);
         if (dependents.length) {
           throw conflict(
-            `Impossible de rattacher ces tâches à un statut non terminé : ${describeBlockedTasks(dependents)} déjà terminée${dependents.length > 1 ? 's dépendent' : ' dépend'} de tâches de ce statut. Choisissez un statut de remplacement terminé ou modifiez d’abord ces tâches.`,
+            `Impossible de rattacher ces tâches à un statut non terminé : ${describeBlockedTasks(dependents)} déjà terminée${dependents.length > 1 ? 's dépendent' : ' dépend'} de tâches de ce statut. Choisis un statut de remplacement terminé ou modifie d’abord ces tâches.`,
             { blockedDependents: dependents },
           );
         }

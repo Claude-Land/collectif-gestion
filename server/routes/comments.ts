@@ -127,7 +127,7 @@ commentsRouter.post(
         notify({
           userId: uid,
           type: 'mention',
-          title: `${actor.firstName} ${actor.lastName} vous a mentionné`,
+          title: `${actor.firstName} ${actor.lastName} t’a mentionné`,
           body: bodyPreview,
           link: ctx.link,
         });
@@ -158,7 +158,7 @@ commentsRouter.patch(
     const db = getDb();
     const comment = db.prepare('SELECT * FROM comments WHERE id = ?').get(id) as Record<string, any> | undefined;
     if (!comment) throw notFound('Commentaire introuvable.');
-    if (comment.author_id !== actor.id) throw forbidden('Vous ne pouvez modifier que vos propres commentaires.');
+    if (comment.author_id !== actor.id) throw forbidden('Tu ne peux modifier que tes propres commentaires.');
     const data = validate(commentUpdateSchema, req.body);
     const ctx = resolveCommentContext(actor, comment.entity_type, comment.entity_id, 'view');
     const previousMentions = new Set(
@@ -181,7 +181,7 @@ commentsRouter.patch(
         notify({
           userId: uid,
           type: 'mention',
-          title: `${actor.firstName} ${actor.lastName} vous a mentionné`,
+          title: `${actor.firstName} ${actor.lastName} t’a mentionné`,
           body: excerpt(data.body),
           link: ctx.link,
         });
@@ -202,7 +202,7 @@ commentsRouter.delete(
     if (!comment) throw notFound('Commentaire introuvable.');
     const canModerate = hasPerm(actor, 'roles.manage');
     if (comment.author_id !== actor.id && !canModerate) {
-      throw forbidden('Vous ne pouvez supprimer que vos propres commentaires.');
+      throw forbidden('Tu ne peux supprimer que tes propres commentaires.');
     }
     const ctx = resolveCommentContext(actor, comment.entity_type, comment.entity_id, 'view');
     const remove = db.transaction(() => {

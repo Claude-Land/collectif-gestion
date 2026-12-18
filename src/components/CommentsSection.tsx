@@ -201,7 +201,7 @@ export function CommentsSection({
               value={body}
               onChange={setBody}
               members={members}
-              placeholder="Écrire un commentaire… Utilisez « Mentionner » pour notifier un membre."
+              placeholder="Écrire un commentaire… Utilise « Mentionner » pour notifier un membre."
               rows={3}
             />
             <div className="row-between mt-8">

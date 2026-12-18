@@ -1,15 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiGet, errorMessage } from '../lib/api';
-import { Avatar, Button, Field, Spinner } from '../components/ui';
+import { errorMessage } from '../lib/api';
+import { Button, Field, Spinner } from '../components/ui';
 import emblemUrl from '../assets/3d/embleme-880.webp';
 import emblemSmallUrl from '../assets/3d/embleme-440.webp';
 import wordmarkUrl from '../assets/wordmark.webp';
-
-type DemoAccount = { label: string; name: string; email: string; password: string; role: string };
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -20,14 +17,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [demoLoading, setDemoLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const demoQuery = useQuery({
-    queryKey: ['demo-accounts'],
-    queryFn: () => apiGet<{ enabled: boolean; accounts: DemoAccount[] }>('/api/auth/demo-accounts'),
-    staleTime: Infinity,
-  });
 
   if (loading) {
     return (
@@ -42,7 +32,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     if (!email.trim() || !password) {
-      setError('Renseignez votre adresse e-mail et votre mot de passe.');
+      setError('Mets ton e-mail et ton mot de passe.');
       return;
     }
     setSubmitting(true);
@@ -53,19 +43,6 @@ export default function LoginPage() {
       setError(errorMessage(err));
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const quickLogin = async (account: DemoAccount) => {
-    setError(null);
-    setDemoLoading(account.email);
-    try {
-      await login(account.email, account.password);
-      navigate(from, { replace: true });
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setDemoLoading(null);
     }
   };
 
@@ -105,7 +82,6 @@ export default function LoginPage() {
                   className="input"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -125,27 +101,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {demoQuery.data?.enabled && demoQuery.data.accounts.length > 0 && (
-            <div className="nx-demo">
-              <span>Démo</span>
-              {demoQuery.data.accounts.map((account, index) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  onClick={() => void quickLogin(account)}
-                  disabled={demoLoading !== null || submitting}
-                  title={`${account.name} · ${account.role}`}
-                >
-                  {demoLoading === account.email ? (
-                    <Spinner size={14} />
-                  ) : (
-                    <Avatar firstName={account.name.split(' ')[0]} lastName={account.name.split(' ').slice(1).join(' ')} id={index} size="sm" />
-                  )}
-                  {account.name.split(' ')[0]}
-                </button>
-              ))}
-            </div>
-          )}
           <p className="nx-login-foot">Mot de passe oublié ? Demande à l’admin du serveur.</p>
         </div>
       </section>

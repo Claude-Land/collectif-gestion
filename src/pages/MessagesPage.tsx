@@ -224,7 +224,7 @@ export default function MessagesPage() {
   const createConversation = async (event: FormEvent) => {
     event.preventDefault();
     if (!newSelected.length) {
-      setNewError('Sélectionnez au moins un membre.');
+      setNewError('Choisis au moins un membre.');
       return;
     }
     setCreating(true);
@@ -304,7 +304,7 @@ export default function MessagesPage() {
             {filteredConversations.map((c) => {
               const prefix = c.lastMessage
                 ? c.lastMessage.senderId === user?.id
-                  ? 'Vous : '
+                  ? 'Toi : '
                   : c.isGroup
                     ? `${c.lastMessage.senderName.split(' ')[0]} : `
                     : ''
@@ -341,7 +341,7 @@ export default function MessagesPage() {
             <div className="comms-chat-empty">
               <EmptyState art="enceinte"
                 icon={<MessageSquare size={24} />}
-                title="Sélectionnez une conversation"
+                title="Choisis une conversation"
                 action={
                   <Button variant="secondary" icon={<Plus size={15} />} onClick={openNewConversation}>
                     Nouvelle conversation
@@ -393,7 +393,7 @@ export default function MessagesPage() {
                     <EmptyState
                       compact
                       icon={<MessageSquare size={20} />}
-                      title="Démarrez la conversation"
+                      title="Démarre la conversation"
                     />
                   </div>
                 )}
@@ -404,8 +404,6 @@ export default function MessagesPage() {
                   if (showDay) lastDayKey = dayKey;
                   const mine = m.sender?.id === user?.id;
                   const senderKey = m.sender?.id ?? 'deleted';
-                  const prev = index > 0 ? messages[index - 1] : null;
-                  const prevTime = prev ? new Date(prev.createdAt).getTime() : 0;
                   const showSender = showDay || senderKey !== lastSenderKey || date.getTime() - lastMessageTime > 5 * 60 * 1000;
                   lastSenderKey = senderKey;
                   lastMessageTime = date.getTime();
@@ -534,7 +532,7 @@ export default function MessagesPage() {
             hint={
               newSelected.length <= 1
                 ? 'Avec un seul destinataire et sans titre, la conversation est un message direct (elle réutilise l’échange existant s’il y en a déjà un).'
-                : 'Donnez un nom au groupe pour le retrouver facilement. Sans titre, les prénoms des participants sont affichés.'
+                : 'Donne un nom au groupe pour le retrouver facilement. Sans titre, les prénoms des participants sont affichés.'
             }
           >
             <input

@@ -127,7 +127,6 @@ export default function ProfilePage() {
   });
 
   const data = profileQuery.data;
-  const isSelf = data?.isSelf ?? (!!me && targetId === me.id);
 
   // ------------------------------ Édition du profil ------------------------------
   const [editOpen, setEditOpen] = useState(false);
@@ -201,7 +200,7 @@ export default function ProfilePage() {
     event.preventDefault();
     setPasswordError(null);
     if (!passwordForm.current) {
-      setPasswordError('Saisissez votre mot de passe actuel.');
+      setPasswordError('Entre ton mot de passe actuel.');
       return;
     }
     if (passwordForm.next.length < 8 || !/[A-Za-z]/.test(passwordForm.next) || !/\d/.test(passwordForm.next)) {
@@ -223,7 +222,8 @@ export default function ProfilePage() {
         newPassword: passwordForm.next,
       });
       setPasswordOpen(false);
-      toast.success('Mot de passe modifié. Vos autres sessions ont été déconnectées.');
+      await refresh();
+      toast.success('Mot de passe modifié. Tes autres sessions ont été déconnectées.');
     } catch (error) {
       const message = errorMessage(error);
       setPasswordError(message);
@@ -326,7 +326,7 @@ export default function ProfilePage() {
                   Désactivé
                 </Badge>
               )}
-              {data.isSelf && <Badge tone="teal">C’est vous</Badge>}
+              {data.isSelf && <Badge tone="teal">C’est toi</Badge>}
             </div>
             <div className="row-wrap mt-8">
               {user.title && <Badge tone="purple">{user.title}</Badge>}
@@ -587,7 +587,7 @@ export default function ProfilePage() {
                 rows={4}
                 value={editForm.bio}
                 onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                placeholder="Présentez votre rôle dans le collectif…"
+                placeholder="Présente ton rôle dans le collectif…"
                 maxLength={1000}
               />
             </Field>

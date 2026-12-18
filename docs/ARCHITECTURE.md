@@ -75,7 +75,6 @@ Toutes les dates sont stockées en texte ISO 8601 (UTC). Les montants sont des e
 ## 7. Exploitation
 
 - `npm run build && npm start` : démarrage en mode production.
-- `DEMO_MODE=1` : jeu de démonstration complet (comptes de test affichés sur la page de connexion).
-- Sans mode démo, `ADMIN_EMAIL` et `ADMIN_PASSWORD` créent le premier administrateur.
-- Sauvegarde : archive ZIP (instantané cohérent SQLite + fichiers + manifeste) téléchargeable par un administrateur.
+- Base vide au premier démarrage : `ADMIN_EMAIL` (et `ADMIN_PASSWORD`, sinon un mot de passe provisoire est généré) créent le premier compte. Les autres arrivent avec `npm run members`.
+- Sauvegarde : archive ZIP (instantané cohérent SQLite + fichiers + manifeste), quotidienne et avec `npm run backup`. Elle n'est pas téléchargeable depuis l'interface.
 - Restauration : validation de l'archive et de l'intégrité de la base, sauvegarde de sécurité de la base courante, puis remplacement contrôlé.

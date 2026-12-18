@@ -97,7 +97,7 @@ ideasRouter.delete('/:id/comments/:commentId', asyncHandler((req, res) => {
   const actor = getRequestUser(req);
   const comment = getDb().prepare('SELECT author_id FROM idea_comments WHERE id = ? AND idea_id = ?').get(parseId(req.params.commentId), parseId(req.params.id)) as Row | undefined;
   if (!comment) throw notFound('Commentaire introuvable.');
-  if (comment.author_id !== actor.id) throw forbidden('Vous ne pouvez supprimer que vos propres commentaires.');
+  if (comment.author_id !== actor.id) throw forbidden('Tu ne peux supprimer que tes propres commentaires.');
   getDb().prepare('DELETE FROM idea_comments WHERE id = ?').run(parseId(req.params.commentId));
   sendIdeas(req, res);
 }));

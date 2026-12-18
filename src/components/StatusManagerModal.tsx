@@ -100,7 +100,7 @@ export function StatusManagerModal({ open, onClose }: { open: boolean; onClose: 
     if (!deleteTarget) return;
     setError(null);
     if (deleteTarget.taskCount > 0 && !replacementId) {
-      setError('Choisissez le statut qui remplacera celui-ci pour les tâches concernées.');
+      setError('Choisis le statut qui remplacera celui-ci pour les tâches concernées.');
       return;
     }
     setDeleting(true);

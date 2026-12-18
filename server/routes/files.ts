@@ -126,7 +126,7 @@ attachmentsRouter.post(
     const actor = getRequestUser(req);
     const parsed = validate(attachmentQuerySchema, req.body);
     const ctx = resolveEntity(actor, parsed.entityType, parsed.entityId, 'manage');
-    if (!req.file) throw badRequest('Sélectionnez un fichier à joindre.');
+    if (!req.file) throw badRequest('Choisis un fichier à joindre.');
     if (req.file.size === 0) throw badRequest('Le fichier est vide.');
     const stored = storeFile(req.file, actor.id);
     const db = getDb();
@@ -282,7 +282,7 @@ libraryRouter.post(
   asyncHandler(async (req, res) => {
     const actor = getRequestUser(req);
     const meta = validate(libraryMetaSchema, req.body);
-    if (!req.file) throw badRequest('Sélectionnez un fichier à ajouter.');
+    if (!req.file) throw badRequest('Choisis un fichier à ajouter.');
     if (req.file.size === 0) throw badRequest('Le fichier est vide.');
     const stored = storeFile(req.file, actor.id);
     const db = getDb();

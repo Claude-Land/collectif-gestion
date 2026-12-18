@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { ensureDataDirs, getConfig } from './config';
+import { ensureDataDirs } from './config';
 import { closeDatabase, getDb, openDatabase } from './db';
 import { AppError, badRequest, nowIso } from './utils';
 
@@ -110,7 +110,7 @@ export async function restoreBackupZip(buffer: Buffer): Promise<{ safetyBackup: 
   try {
     entries = unzipSync(new Uint8Array(buffer));
   } catch {
-    throw badRequest('L’archive ZIP est illisible. Téléversez une sauvegarde générée par l’application.');
+    throw badRequest('L’archive ZIP est illisible. Importe une sauvegarde générée par l’application.');
   }
   const manifestEntry = entries['manifest.json'];
   const dbEntry = entries['database.sqlite'];

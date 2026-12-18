@@ -66,14 +66,14 @@ sudo journalctl -u noctra -n 20     # mot de passe provisoire du premier compte
 
 ## 3. Créer les comptes des membres
 
-Ajoutez les adresses e-mail dans `noctra-membres.json` (les dix prénoms et leurs responsabilités y sont déjà), puis :
+Ajoutez les adresses e-mail dans `noctra-membres.json` (les dix prénoms et leurs responsabilités y sont déjà). Pour vous-même, mettez la **même adresse** que `ADMIN_EMAIL` : votre compte existant sera complété au lieu d’être créé en double. Puis :
 
 ```bash
 cd /opt/noctra
 sudo -u noctra env HOME=/opt/noctra DATA_DIR=/var/lib/noctra npm run members -- noctra-membres.json
 ```
 
-Chaque compte créé affiche un mot de passe provisoire : transmettez-le à la bonne personne uniquement. Vous pouvez aussi ajouter les membres un par un depuis la page **Équipe**.
+Chaque compte créé affiche un mot de passe provisoire : transmettez-le à la bonne personne uniquement (en message privé, pas sur le groupe). À la première connexion, un bandeau invite chacun à choisir son propre mot de passe. Vous pouvez aussi ajouter les membres un par un depuis la page **Équipe**.
 
 ## 4. Sauvegardes
 

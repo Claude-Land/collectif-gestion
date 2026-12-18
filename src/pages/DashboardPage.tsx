@@ -155,7 +155,7 @@ export default function DashboardPage() {
     refetchInterval: 60000,
   });
 
-  if (dashboardQuery.isLoading) return <LoadingBlock label="Préparation de votre tableau de bord…" />;
+  if (dashboardQuery.isLoading) return <LoadingBlock label="Chargement…" />;
   if (dashboardQuery.isError) {
     return <ErrorState message={(dashboardQuery.error as Error).message} onRetry={() => void dashboardQuery.refetch()} />;
   }
@@ -308,7 +308,7 @@ export default function DashboardPage() {
               />
               <Card>
                 {data.myTasks.length === 0 ? (
-                  <EmptyState compact icon={<CheckCircle2 size={22} />} title="Aucune tâche ouverte ne vous est assignée" />
+                  <EmptyState compact icon={<CheckCircle2 size={22} />} title="Aucune tâche ouverte ne t’est assignée" />
                 ) : (
                   <div className="dash-task-list">
                     {data.myTasks.map((task: TaskLite) => (

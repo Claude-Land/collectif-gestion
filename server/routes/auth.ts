@@ -13,7 +13,6 @@ import {
   setSessionCookie,
   verifyPassword,
 } from '../auth';
-import { getConfig } from '../config';
 import { getDb } from '../db';
 import {
   AppError,
@@ -39,18 +38,7 @@ const loginLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  message: { error: 'Trop de tentatives de connexion. Réessayez dans quelques minutes.' },
-});
-
-const DEMO_ACCOUNTS = [
-  { label: 'Julien', name: 'Julien', email: 'julien@noctra.test', password: 'Noctra123!', role: 'Supervision' },
-  { label: 'Marine', name: 'Marine', email: 'marine@noctra.test', password: 'Noctra123!', role: 'Réseaux & com' },
-  { label: 'Abdi', name: 'Abdi', email: 'abdi@noctra.test', password: 'Noctra123!', role: 'Logistique & lieux' },
-  { label: 'Esteban', name: 'Esteban', email: 'esteban@noctra.test', password: 'Noctra123!', role: 'Membre' },
-];
-
-authRouter.get('/demo-accounts', (_req, res) => {
-  res.json({ enabled: getConfig().demoMode, accounts: getConfig().demoMode ? DEMO_ACCOUNTS : [] });
+  message: { error: 'Trop de tentatives de connexion. Réessaie dans quelques minutes.' },
 });
 
 authRouter.post(
@@ -71,7 +59,7 @@ authRouter.post(
     const valid = await verifyPassword(data.password, row.password_hash);
     if (!valid) throw unauthorized('E-mail ou mot de passe incorrect.');
     if (row.status !== 'active') {
-      throw new AppError(403, 'Ce compte est désactivé. Contactez un administrateur.');
+      throw new AppError(403, 'Ce compte est désactivé. Demande à l’admin.');
     }
     const now = nowIso();
     db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now);

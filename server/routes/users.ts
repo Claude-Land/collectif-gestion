@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { authMiddleware, getRequestUser, hashPassword, requireAnyPerm, requirePerm } from '../auth';
 import {
-  canViewEvent,
   eventVisibilityScope,
   hasPerm,
   taskVisibilityScope,
@@ -205,7 +204,7 @@ usersRouter.patch(
       assertEmailAvailable(data.email, id);
     }
     if (id === actor.id && data.status === 'disabled') {
-      throw badRequest('Vous ne pouvez pas désactiver votre propre compte.');
+      throw badRequest('Tu ne peux pas désactiver ton propre compte.');
     }
 
     const update = db.transaction(() => {

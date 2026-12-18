@@ -248,7 +248,7 @@ export const financeEntryCreateSchema = z.object(financeEntryFields);
 export const financeEntryUpdateSchema = patchOf(financeEntryFields);
 
 export const conversationSchema = z.object({
-  userIds: idList.min(1, 'Sélectionnez au moins un membre.'),
+  userIds: idList.min(1, 'Choisis au moins un membre.'),
   title: z.string().trim().max(120).optional(),
 });
 
@@ -276,7 +276,7 @@ const dateTimeOrNull = isoDateTime.nullish().or(z.literal('').transform(() => nu
 export const ficheSchema = z.object({
   name: z.string().trim().min(2, 'Nom trop court.').max(160),
   kind: z.enum(['person', 'organisation']).default('person'),
-  categories: z.array(z.enum(values(FICHE_CATEGORIES))).min(1, 'Choisissez au moins une catégorie.'),
+  categories: z.array(z.enum(values(FICHE_CATEGORIES))).min(1, 'Choisis au moins une catégorie.'),
   organisation: z.string().trim().max(160).default(''),
   roleTitle: z.string().trim().max(160).default(''),
   email: optionalEmail,

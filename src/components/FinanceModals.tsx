@@ -66,12 +66,12 @@ export function BudgetItemModal({
     e.preventDefault();
     setError(null);
     if (!category.trim()) {
-      setError('Indiquez une catégorie budgétaire.');
+      setError('Indique une catégorie budgétaire.');
       return;
     }
     const plannedCents = inputToCents(amount);
     if (!amount.trim() || !Number.isFinite(plannedCents) || plannedCents < 0) {
-      setError('Indiquez un montant prévisionnel valide (par exemple 1500 ou 1500,50).');
+      setError('Indique un montant prévisionnel valide (par exemple 1500 ou 1500,50).');
       return;
     }
     const parsed = budgetItemSchema.safeParse({
@@ -81,7 +81,7 @@ export function BudgetItemModal({
       notes: notes.trim(),
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Vérifiez les informations saisies.');
+      setError(parsed.error.issues[0]?.message ?? 'Vérifie les informations saisies.');
       return;
     }
     setSaving(true);
@@ -291,7 +291,7 @@ export function EntryModal({
     const parsed = (entry ? financeEntryUpdateSchema : financeEntryCreateSchema).safeParse(payload);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      setError(issue?.message ?? 'Vérifiez les informations saisies.');
+      setError(issue?.message ?? 'Vérifie les informations saisies.');
       return;
     }
     setSaving(true);

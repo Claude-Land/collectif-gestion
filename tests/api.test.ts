@@ -36,7 +36,6 @@ async function login(agent: ReturnType<typeof request.agent>, email: string, pas
 beforeAll(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'collectif-test-'));
   process.env.DATA_DIR = tmpDir;
-  process.env.DEMO_MODE = '0';
   process.env.COOKIE_SECURE = '0';
   process.env.NODE_ENV = 'test';
   process.env.ADMIN_EMAIL = 'admin@test.local';

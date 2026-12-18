@@ -158,7 +158,6 @@ export function CalendarMonth({
 
 export function monthBounds(month: Date): { from: string; to: string } {
   const start = new Date(month.getFullYear(), month.getMonth(), 1);
-  const end = new Date(month.getFullYear(), month.getMonth() + 1, 0, 23, 59, 59);
   const gridStart = mondayOfWeek(start);
   const gridEnd = new Date(addDays(gridStart, 41).getTime() + 23 * 3600 * 1000 + 59 * 60000);
   return { from: gridStart.toISOString(), to: gridEnd.toISOString() };

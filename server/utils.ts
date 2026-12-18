@@ -19,7 +19,7 @@ export function badRequest(message: string, details?: unknown): AppError {
 export function unauthorized(message = 'Authentification requise.'): AppError {
   return new AppError(401, message);
 }
-export function forbidden(message = 'Vous n’avez pas les droits nécessaires pour cette action.'): AppError {
+export function forbidden(message = 'Tu n’as pas les droits nécessaires pour cette action.'): AppError {
   return new AppError(403, message);
 }
 export function notFound(message = 'Ressource introuvable.'): AppError {

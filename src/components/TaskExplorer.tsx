@@ -232,7 +232,7 @@ export function TaskExplorer({ lockedEventId, lockedDomain, initialView = 'list'
     const task = visibleTasks.find((t) => t.id === id);
     if (!task || task.statusId === status.id) return;
     if (!can('tasks.edit')) {
-      toast.error('Vous n’avez pas la permission de modifier cette tâche.');
+      toast.error('Tu n’as pas la permission de modifier cette tâche.');
       return;
     }
     moveMutation.mutate({
@@ -572,7 +572,7 @@ export function TaskExplorer({ lockedEventId, lockedDomain, initialView = 'list'
             </Card>
             <div className="calendar-legend">
               <span className="small muted">
-                Les tâches sont placées à leur date d’échéance et colorées selon leur statut. Cliquez sur une tâche pour l’ouvrir.
+                Les tâches sont placées à leur date d’échéance et colorées selon leur statut. Clique sur une tâche pour l’ouvrir.
                 {withoutDue > 0
                   ? ` ${withoutDue} tâche${withoutDue > 1 ? 's' : ''} sans échéance ne figure${withoutDue > 1 ? 'nt' : ''} pas dans le calendrier.`
                   : ''}

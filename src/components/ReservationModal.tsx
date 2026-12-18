@@ -177,7 +177,7 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
   const quantityError =
     fieldErrors.quantity ??
     (!quantity.trim() || !quantityInteger
-      ? 'Indiquez une quantité entière supérieure ou égale à 1.'
+      ? 'Indique une quantité entière supérieure ou égale à 1.'
       : quantityTooHigh
         ? `Seulement ${effectiveAvailable} unité(s) disponible(s) sur cette période.`
         : undefined);
@@ -205,11 +205,11 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
     e.preventDefault();
     if (saving) return;
     const nextErrors: Record<string, string> = {};
-    if (!resourceId) nextErrors.resourceId = 'Sélectionnez un matériel.';
+    if (!resourceId) nextErrors.resourceId = 'Choisis un matériel.';
     if (!startIso) nextErrors.startAt = 'Date de début requise.';
     if (!endIso) nextErrors.endAt = 'Date de fin requise.';
     if (startIso && endIso && !periodValid) nextErrors.endAt = 'La fin de la réservation doit être après le début.';
-    if (!quantity.trim() || !quantityInteger) nextErrors.quantity = 'Indiquez une quantité entière supérieure ou égale à 1.';
+    if (!quantity.trim() || !quantityInteger) nextErrors.quantity = 'Indique une quantité entière supérieure ou égale à 1.';
     if (Object.keys(nextErrors).length) {
       setFieldErrors(nextErrors);
       setError(null);
@@ -217,7 +217,7 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
     }
     if (!periodValid || !startIso || !endIso) return;
     if (availabilityQuery.isError) {
-      setError('Impossible de vérifier la disponibilité. Réessayez.');
+      setError('Impossible de vérifier la disponibilité. Réessaie.');
       return;
     }
     if (availabilityPending || !availabilityQuery.isSuccess || effectiveAvailable === null) {
@@ -318,7 +318,7 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
                 }}
                 disabled={saving}
               >
-                <option value="">Sélectionnez un matériel…</option>
+                <option value="">Choisis un matériel…</option>
                 {resources.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name} — {labelFor(RESOURCE_CATEGORIES, r.category)} · {r.status === 'active' ? `${r.availableNow}/${r.quantityTotal} dispo. maintenant` : 'hors service'}
@@ -415,7 +415,7 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
             {!resourceId ? (
               <div className="res-avail-box res-avail-info">
                 <Info size={16} />
-                <span>Sélectionnez un matériel et une période pour vérifier sa disponibilité.</span>
+                <span>Choisis un matériel et une période pour vérifier sa disponibilité.</span>
               </div>
             ) : !periodValid ? (
               <div className="res-avail-box res-avail-warn">
@@ -450,7 +450,7 @@ export function ReservationModal({ open, onClose, eventId, reservation, onSaved,
                   </strong>
                   <div className="res-avail-detail">
                     {effectiveAvailable <= 0
-                      ? 'Aucune unité libre sur ces dates. Choisissez une autre période ou un autre matériel.'
+                      ? 'Aucune unité libre sur ces dates. Choisis une autre période ou un autre matériel.'
                       : isEdit
                         ? 'La réservation en cours est exclue du calcul de disponibilité.'
                         : 'Les réservations actives et sorties en cours sur cette période sont déjà déduites.'}

@@ -1,22 +1,15 @@
 import { Router } from 'express';
-import { authMiddleware, getRequestUser, requirePerm } from '../auth';
+import { authMiddleware, getRequestUser } from '../auth';
 import { canViewEvent, canViewTask, hasPerm } from '../access';
-import { getDb, isDatabaseOpen } from '../db';
+import { getDb } from '../db';
 import {
-  AppError,
-  asyncHandler,
   forbidden,
-  logActivity,
-  notFound,
-  parseId,
   parseJson,
   validate,
 } from '../utils';
 import { z } from 'zod';
 
 export const adminRouter = Router();
-
-
 
 const activityQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
