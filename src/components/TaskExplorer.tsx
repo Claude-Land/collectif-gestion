@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -378,12 +379,19 @@ export function TaskExplorer({ lockedEventId, lockedDomain, initialView = 'list'
             </button>
           </div>
           {can('tasks.create') && (
-            <Button size="sm" icon={<Plus size={15} />} onClick={openCreate}>
+            <Button size="sm" className="explorer-new" icon={<Plus size={15} />} onClick={openCreate}>
               Nouvelle tâche
             </Button>
           )}
         </div>
       </Card>
+      {can('tasks.create') &&
+        createPortal(
+          <button type="button" className="btn btn-primary nx-fab" onClick={openCreate}>
+            <Plus size={18} /> Nouvelle tâche
+          </button>,
+          document.body,
+        )}
 
       <div className="mt-16">
         {tasksQuery.isLoading ? (

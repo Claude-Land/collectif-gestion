@@ -732,7 +732,7 @@ input[type='radio'] {
   }
   .page {
     padding-top: 18px;
-    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
   }
   .nx-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2813,11 +2813,22 @@ body {
   .nx-hello h1 {
     font-size: 22px;
   }
-  .nx-hello .btn-secondary {
-    display: none;
-  }
   .nx-hello {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .nx-hello h1 {
+    flex: 1 0 100%;
+  }
+  .nx-hello .page-actions {
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .nx-hello .btn {
+    justify-content: center;
+    min-height: 48px;
   }
   .fin-table .fin-go {
     display: none !important;
@@ -2913,4 +2924,30 @@ h1 .badge,
 .eye-content {
   font-family: var(--font);
   text-transform: none;
+}
+
+/* Téléphone : « Nouvelle tâche » flotte au-dessus de la barre du bas,
+   au lieu de se perdre au bout de la rangée qui défile. */
+.nx-fab {
+  display: none;
+}
+@media (max-width: 920px) {
+  .explorer-actions .explorer-new {
+    display: none;
+  }
+  .nx-fab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    right: 16px;
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    z-index: 41;
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: 99px;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.6);
+  }
 }
